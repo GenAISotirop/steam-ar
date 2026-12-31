@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="el"><head><meta charset="utf-8"><title>Μαθήματα STEAM AR</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;600;750&display=swap">
+<style>body{margin:0;background:#fff;color:#141a3a;font:16px/1.5 Commissioner,system-ui,sans-serif}nav{display:flex;gap:8px;overflow-x:auto;padding:12px 16px}nav button{flex:none;min-height:44px;padding:8px 16px;border:0;border-radius:8px;background:#fff3c2;color:inherit;font:600 16px Commissioner,system-ui,sans-serif;cursor:pointer}nav button[aria-pressed=true]{background:#ffd23f}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script src="https://cdn.jsdelivr.net/npm/js-aruco2@2.0.0/src/cv.js"></script><script src="https://cdn.jsdelivr.net/npm/js-aruco2@2.0.0/src/aruco.js"></script></head>
+<body><nav aria-label="Μαθήματα"></nav><ar-steam></ar-steam>
+<script type="application/json" id="data">[{"id":"solar","card":1,"letter":"S","model":"solar","title":"Το ηλιακό σύστημα","text":"Οι πλανήτες που είναι πιο κοντά στον Ήλιο κινούνται πιο γρήγορα. Άλλαξε την ταχύτητα του χρόνου και σύγκρινε πόσους γύρους κάνει ο καθένας.","q":"Όταν η Γη συμπληρώνει έναν γύρο, πόσους έχει κάνει περίπου ο Ερμής;","a":["Έναν","Τέσσερις","Δώδεκα"],"right":1,"why":"365 ημέρες / 88 ημέρες είναι περίπου 4,2 γύροι."},{"id":"molecule","card":2,"letter":"S","model":"molecule","title":"Το σχήμα των μορίων","text":"Τα άτομα δεν ενώνονται σε τυχαίες θέσεις. Διάλεξε μόριο και παρατήρησε τη γωνία ανάμεσα στους δεσμούς.","q":"Ποιο από αυτά τα μόρια είναι γραμμικό;","a":["Νερό","Αμμωνία","Διοξείδιο του άνθρακα"],"right":2,"why":"Στο CO₂ τα τρία άτομα βρίσκονται σε ευθεία, με γωνία 180°."},{"id":"circuit","card":3,"letter":"T","model":"circuit","title":"Απλό ηλεκτρικό κύκλωμα","text":"Άνοιξε και κλείσε τον διακόπτη και μετά άλλαξε την τάση. Δες πώς αλλάζουν η ροή των ηλεκτρονίων και η φωτεινότητα.","q":"Αν διπλασιαστεί η τάση, τι γίνεται με το ρεύμα στον ίδιο αντιστάτη;","a":["Διπλασιάζεται","Μένει ίδιο","Μειώνεται στο μισό"],"right":0,"why":"Από τον νόμο του Ohm, I = V / R: το ρεύμα είναι ανάλογο της τάσης."},{"id":"gears","card":4,"letter":"E","model":"gears","title":"Γρανάζια και λόγος μετάδοσης","text":"Άλλαξε τα δόντια κάθε γραναζιού. Όσο κερδίζεις σε ροπή, τόσο χάνεις σε ταχύτητα.","q":"Γρανάζι με 10 δόντια κινεί ένα με 20. Πώς γυρίζει το δεύτερο;","a":["Διπλάσια γρήγορα","Στη μισή ταχύτητα","Με την ίδια ταχύτητα"],"right":1,"why":"Σε μία στροφή του μικρού περνούν 10 δόντια, δηλαδή μισή στροφή του μεγάλου."},{"id":"sunflower","card":5,"letter":"A","model":"sunflower","title":"Οι σπείρες του ηλιοτρόπιου","text":"Κάθε σπόρος τοποθετείται με σταθερή στροφή ως προς τον προηγούμενο. Μια μικρή αλλαγή στη γωνία αλλάζει όλο το σχέδιο.","q":"Τι βλέπεις όταν η γωνία γίνει ακριβώς 120°;","a":["Τρεις ευθείες ακτίνες","Ομοιόμορφο γέμισμα","Τέλειους κύκλους"],"right":0,"why":"120° είναι το 1/3 του κύκλου, οπότε κάθε τρίτος σπόρος πέφτει στην ίδια ακτίνα."},{"id":"cube","card":6,"letter":"M","model":"cube","title":"Το ανάπτυγμα του κύβου","text":"Δίπλωσε το επίπεδο σχήμα μέχρι να γίνει κύβος. Μετά άλλαξε την ακμή και σύγκρινε επιφάνεια και όγκο.","q":"Αν διπλασιαστεί η ακμή, πόσες φορές μεγαλώνει ο όγκος;","a":["2 φορές","4 φορές","8 φορές"],"right":2,"why":"(2α)³ = 8α³. Η επιφάνεια μεγαλώνει 4 φορές."}]</script>
+<script type="module">
+import * as THREE from 'three';
+// Τα τρισδιάστατα μοντέλα. Κάθε builder γεμίζει ένα THREE.Group και επιστρέφει
+// { parts:[{obj,name,info}], params:[...], values:{}, update(dt), changed(), readout() }.
+// Μονάδα μήκους: 1 = πλευρά της κάρτας AR. Ο άξονας y δείχνει έξω από την κάρτα.
+
+
+const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .55, ...o });
+const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
+const ball = (r, c, o) => new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), mat(c, o));
+const anchor = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; };
+const el = (n, d = 1) => n.toLocaleString('el-GR', { minimumFractionDigits: d, maximumFractionDigits: d });
+function rod(a, b, r, m) {
+  const d = b.clone().sub(a), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 14), m);
+  o.position.copy(a).addScaledVector(d, .5);
+  o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return o;
+}
+
+function solar(g) {
+  const P = [
+    ['Ερμής', .2, .022, 88, '#b9a48f', 'Ο μικρότερος και ταχύτερος πλανήτης: ένας γύρος σε 88 ημέρες.'],
+    ['Αφροδίτη', .28, .036, 224.7, '#e8c27a', 'Ο πιο καυτός πλανήτης, περίπου 465 °C, λόγω φαινομένου θερμοκηπίου.'],
+    ['Γη', .37, .038, 365.25, '#3d8bff', 'Μία περιφορά γύρω από τον Ήλιο είναι ένα έτος: 365,25 ημέρες.'],
+    ['Άρης', .46, .028, 687, '#e0583a', 'Κόκκινος από οξείδια του σιδήρου. Το έτος του κρατά 687 ημέρες.'],
+    ['Δίας', .59, .078, 4331, '#d9a878', 'Ο μεγαλύτερος πλανήτης. Μία περιφορά κρατά σχεδόν 12 γήινα έτη.'],
+    ['Κρόνος', .74, .064, 10747, '#ecd59a', 'Οι δακτύλιοί του είναι κυρίως πάγος. Μία περιφορά: περίπου 29 έτη.'],
+    ['Ουρανός', .86, .048, 30589, '#9fe3e6', 'Περιστρέφεται σχεδόν ξαπλωμένος. Μία περιφορά: περίπου 84 έτη.'],
+    ['Ποσειδώνας', .97, .046, 59800, '#4a63e8', 'Ο πιο μακρινός πλανήτης. Μία περιφορά: περίπου 165 έτη.']];
+  const h = .22, sun = ball(.11, '#ffc531', { emissive: '#ff9d00', emissiveIntensity: .9 });
+  sun.position.y = h; g.add(sun);
+  const parts = [{ obj: sun, name: 'Ήλιος', info: 'Περιέχει πάνω από το 99,8% της μάζας του ηλιακού συστήματος.' }];
+  const ps = P.map(([name, r, s, T, c, info], i) => {
+    const ring = mesh(new THREE.TorusGeometry(r, .0025, 6, 96), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .55 }), 0, h);
+    ring.rotation.x = Math.PI / 2; g.add(ring);
+    const b = ball(s, c); g.add(b);
+    if (name === 'Κρόνος') { const k = mesh(new THREE.RingGeometry(.082, .125, 48), mat('#d8c08a', { side: THREE.DoubleSide })); k.rotation.x = -1.2; b.add(k); }
+    parts.push({ obj: b, name, info });
+    return { b, r, T, a0: i * 2.4 };
+  });
+  let days = 0;
+  const m = { parts, values: { v: 20 }, params: [{ key: 'v', label: 'Ημέρες ανά δευτερόλεπτο', min: 0, max: 200, step: 5 }] };
+  m.update = dt => {
+    days += dt * m.values.v;
+    for (const p of ps) { const a = p.a0 + days / p.T * 2 * Math.PI; p.b.position.set(Math.cos(a) * p.r, h, -Math.sin(a) * p.r); }
+  };
+  m.readout = () => `Πέρασαν ${el(days, 0)} ημέρες. Περιφορές: Ερμής ${el(days / 88)}, Γη ${el(days / 365.25)}, Δίας ${el(days / 4331, 2)}`;
+  m.note = 'Οι σχέσεις των περιόδων είναι πραγματικές. Μεγέθη και αποστάσεις δεν είναι υπό κλίμακα.';
+  return m;
+}
+
+function molecule(g) {
+  const A = {
+    O: ['Οξυγόνο (O)', '#e8402f', .19, 'Σχηματίζει συνήθως δύο ομοιοπολικούς δεσμούς.'],
+    H: ['Υδρογόνο (H)', '#f6f6f2', .12, 'Έχει ένα ηλεκτρόνιο και σχηματίζει έναν δεσμό.'],
+    C: ['Άνθρακας (C)', '#3b3f46', .18, 'Σχηματίζει τέσσερις δεσμούς, γι’ αυτό είναι η βάση της οργανικής χημείας.'],
+    N: ['Άζωτο (N)', '#3f6df0', .18, 'Σχηματίζει τρεις δεσμούς και έχει ένα μη δεσμικό ζεύγος.']
+  };
+  const rad = d => d * Math.PI / 180, flat = a => [-1, 1].map(s => [Math.sin(rad(a / 2)) * s, -Math.cos(rad(a / 2)), 0]);
+  const cone = a => { const s = Math.sqrt((1 - Math.cos(rad(a))) / 1.5), c = -Math.sqrt(1 - s * s); return [0, 1, 2].map(i => [s * Math.cos(i * 2.0944), c, s * Math.sin(i * 2.0944)]); };
+  const M = {
+    H2O: ['Νερό, H₂O', 'O', 'H', flat(104.5), 1, 'γωνιακό', '104,5°'],
+    CO2: ['Διοξείδιο του άνθρακα, CO₂', 'C', 'O', [[-1, 0, 0], [1, 0, 0]], 2, 'γραμμικό', '180°'],
+    NH3: ['Αμμωνία, NH₃', 'N', 'H', cone(107), 1, 'τριγωνική πυραμίδα', '107°'],
+    CH4: ['Μεθάνιο, CH₄', 'C', 'H', [[0, 1, 0], ...cone(109.47)], 1, 'τετράεδρο', '109,5°']
+  };
+  const box = new THREE.Group(); box.position.y = .55; g.add(box);
+  const m = {
+    parts: [], values: { k: 'H2O' },
+    params: [{ key: 'k', label: 'Μόριο', options: Object.entries(M).map(([k, v]) => [k, v[0]]) }]
+  };
+  m.changed = () => {
+    box.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); box.clear(); m.parts.length = 0;
+    const [, c, o, dirs, order] = M[m.values.k], add = (k, p) => {
+      const b = ball(A[k][2], A[k][1], { roughness: .3 }); b.position.copy(p); box.add(b);
+      m.parts.push({ obj: b, name: A[k][0], info: A[k][3] });
+    };
+    add(c, new THREE.Vector3());
+    for (const d of dirs) {
+      const p = new THREE.Vector3(...d).multiplyScalar(.42); add(o, p);
+      for (const s of order === 2 ? [-.045, .045] : [0]) { const off = new THREE.Vector3(0, s, 0); box.add(rod(off, p.clone().add(off), order === 2 ? .025 : .04, mat('#c9ccd2'))); }
+    }
+  };
+  m.update = dt => { box.rotation.y += dt * .4; };
+  m.readout = () => { const x = M[m.values.k]; return `Σχήμα: ${x[5]}. Γωνία δεσμών: ${x[6]}`; };
+  m.changed();
+  return m;
+}
+
+function circuit(g) {
+  const y = .08, W = .72, D = .45;
+  g.add(mesh(new THREE.BoxGeometry(1.75, .05, 1.2), mat('#f3efe4'), 0, .025));
+  const wire = mat('#d9482b'), v = (x, z) => new THREE.Vector3(x, y, z);
+  // ο βρόχος ξεκινά από τον αρνητικό πόλο (αριστερά) και γυρίζει στον θετικό
+  const path = [v(-.2, D), v(-W, D), v(-W, -D), v(W, -D), v(W, D), v(.2, D)];
+  const segs = [[0, 1], [1, 2], [2, 3], [4, 5]];
+  segs.forEach(([a, b]) => g.add(rod(path[a], path[b], .014, wire)));
+  g.add(rod(v(W, -D), v(W, -.13), .014, wire), rod(v(W, .15), v(W, D), .014, wire));
+  const bat = new THREE.Group(); bat.position.set(0, .15, D); g.add(bat);
+  const cyl = (r, h, c, x) => { const o = mesh(new THREE.CylinderGeometry(r, r, h, 28), mat(c), x); o.rotation.z = Math.PI / 2; bat.add(o); return o; };
+  const neg = cyl(.1, .22, '#2b2d33', -.09), pos = cyl(.1, .16, '#e6a52a', .1); cyl(.04, .04, '#cfd2d8', .2);
+  g.add(mesh(new THREE.CylinderGeometry(.09, .11, .1, 24), mat('#50545c'), 0, .1, -D));
+  const glass = ball(.15, '#fff3c4', { transparent: true, opacity: .5, emissive: '#ffcf3f', emissiveIntensity: 0, depthWrite: false }); glass.position.set(0, .29, -D); g.add(glass);
+  const fil = mesh(new THREE.TorusGeometry(.045, .009, 8, 24, Math.PI), new THREE.MeshBasicMaterial({ color: '#555' }), 0, .26, -D); g.add(fil);
+  const glow = new THREE.PointLight('#ffd766', 0, 2.5); glow.position.copy(glass.position); g.add(glow);
+  g.add(mesh(new THREE.SphereGeometry(.03, 16, 12), mat('#8b9099'), W, y, .15), mesh(new THREE.SphereGeometry(.03, 16, 12), mat('#8b9099'), W, y, -.13));
+  const lever = new THREE.Group(); lever.position.set(W, y, .15); g.add(lever);
+  const bar = mesh(new THREE.BoxGeometry(.05, .03, .28), mat('#2f8f5b'), 0, .01, -.14); lever.add(bar);
+  const L = [], pts = [...path]; let total = 0;
+  for (let i = 1; i < pts.length; i++) { L.push(total); total += pts[i].distanceTo(pts[i - 1]); }
+  const N = 26, el_ = Array.from({ length: N }, () => { const e = mesh(new THREE.SphereGeometry(.024, 12, 8), new THREE.MeshBasicMaterial({ color: '#1f6bff' })); g.add(e); return e; });
+  let s = 0, k = 1;
+  const R = 30, m = {
+    parts: [
+      { obj: glass, name: 'Λαμπτήρας', info: 'Μετατρέπει ηλεκτρική ενέργεια σε φως και θερμότητα. Εδώ έχει αντίσταση 30 Ω.' },
+      { obj: pos, name: 'Θετικός πόλος (+)', info: 'Η συμβατική φορά του ρεύματος ξεκινά από εδώ, αντίθετα από την κίνηση των ηλεκτρονίων.' },
+      { obj: neg, name: 'Αρνητικός πόλος (−)', info: 'Από εδώ ξεκινούν τα ηλεκτρόνια στο εξωτερικό κύκλωμα.' },
+      { obj: bar, name: 'Διακόπτης', info: 'Όταν είναι ανοιχτός, το κύκλωμα διακόπτεται και δεν περνά ρεύμα πουθενά.' }],
+    values: { on: true, V: 4.5 },
+    params: [{ key: 'on', label: 'Κλειστός διακόπτης', toggle: true }, { key: 'V', label: 'Τάση μπαταρίας (V)', min: 1.5, max: 9, step: 1.5 }]
+  };
+  m.update = dt => {
+    const I = m.values.on ? m.values.V / R : 0, q = (I / .3) ** 2;
+    k += ((m.values.on ? 0 : 1) - k) * Math.min(1, dt * 12); lever.rotation.x = k * .8;
+    glass.material.emissiveIntensity = Math.sqrt(q) * 1.5; glow.intensity = q * 2; fil.material.color.set(I ? '#ff8a00' : '#555');
+    s = (s + dt * I * 3) % total;
+    el_.forEach((e, i) => {
+      const d = (s + i * total / N) % total; let j = L.length - 1; while (L[j] > d) j--;
+      e.position.lerpVectors(pts[j], pts[j + 1], (d - L[j]) / pts[j].distanceTo(pts[j + 1])); e.position.y += .02;
+      e.visible = !(k > .1 && j === 3 && e.position.z > -.13 && e.position.z < .15);
+    });
+  };
+  m.readout = () => m.values.on ? `I = V / R = ${el(m.values.V)} V / 30 Ω = ${el(m.values.V / R * 1000, 0)} mA. Ισχύς: ${el(m.values.V ** 2 / R, 2)} W` : 'Ανοιχτό κύκλωμα: I = 0 mA';
+  m.update(1);
+  return m;
+}
+
+function gears(g) {
+  const mod = .034, box = new THREE.Group(); g.add(box);
+  const parts = [], m = {
+    parts, values: { a: 10, b: 20 },
+    params: [{ key: 'a', label: 'Δόντια κινητήριου γραναζιού', min: 8, max: 24, step: 1 }, { key: 'b', label: 'Δόντια κινούμενου γραναζιού', min: 8, max: 24, step: 1 }]
+  };
+  const gear = (z, c) => {
+    const r = mod * z / 2, ro = r + mod * .9, ri = r - mod * 1.1, sh = new THREE.Shape(), st = 2 * Math.PI / z;
+    for (let i = 0; i < z; i++) [[-.3, ri], [-.14, ro], [.14, ro], [.3, ri]].forEach(([f, q], j) => {
+      const t = (i + f) * st, x = Math.cos(t) * q, y = Math.sin(t) * q; i || j ? sh.lineTo(x, y) : sh.moveTo(x, y);
+    });
+    const hole = new THREE.Path(); hole.absarc(0, 0, .035, 0, 2 * Math.PI, true); sh.holes.push(hole);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: .1, bevelEnabled: false, curveSegments: 20 }); geo.rotateX(-Math.PI / 2);
+    const o = new THREE.Group(), body = new THREE.Mesh(geo, mat(c)); body.position.y = .07; o.add(body);
+    o.add(mesh(new THREE.CylinderGeometry(.018, .018, .02, 16), mat('#ffffff'), ri * .72, .175));
+    const pin = mesh(new THREE.CylinderGeometry(.03, .03, .24, 20), mat('#7d838d'), 0, .12); o.add(pin); o.body = body; return o;
+  };
+  let A, B, a = 0;
+  m.changed = () => {
+    box.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); box.clear();
+    const { a: za, b: zb } = m.values, d = mod * (za + zb) / 2, w = d + mod * (za + zb) / 2, x0 = -w / 2 + mod * za / 2;
+    A = gear(za, '#ff5a3c'); B = gear(zb, '#ffd23f'); A.position.x = x0; B.position.x = x0 + d; box.add(A, B);
+    box.add(mesh(new THREE.BoxGeometry(w + .14, .05, Math.max(za, zb) * mod + .16), mat('#e9edf6'), 0, .025));
+    parts.splice(0, 9, { obj: A.body, name: 'Κινητήριο', info: 'Σε αυτό δίνουμε την κίνηση. Κάνει σταθερά 10 στροφές το λεπτό.' },
+      { obj: B.body, name: 'Κινούμενο', info: 'Γυρίζει αντίστροφα από το κινητήριο. Το λευκό σημάδι βοηθά να μετράς στροφές.' });
+  };
+  m.update = dt => {
+    a += dt * Math.PI / 3; const { a: za, b: zb } = m.values;
+    A.rotation.y = a; B.rotation.y = Math.PI + Math.PI / zb - a * za / zb;
+  };
+  m.readout = () => { const { a: x, b: y } = m.values; return `Λόγος μετάδοσης ${y}:${x} = ${el(y / x, 2)}. Το κινούμενο κάνει ${el(10 * x / y)} στρ./λεπτό, με ${el(y / x, 2)} φορές τη ροπή`; };
+  m.changed(); m.update(0);
+  return m;
+}
+
+function sunflower(g) {
+  const N = 420, dummy = new THREE.Object3D(), c = new THREE.Color();
+  const seeds = new THREE.InstancedMesh(new THREE.SphereGeometry(.03, 12, 8), mat('#ffffff', { roughness: .4 }), N);
+  seeds.frustumCulled = false; g.add(seeds);
+  g.add(mesh(new THREE.CylinderGeometry(.86, .8, .05, 64), mat('#2c5b3a'), 0, .025));
+  const top = anchor(g, 0, .33, 0), rim = anchor(g, .62, .2, .4);
+  const m = {
+    parts: [{ obj: top, name: 'Νεότεροι σπόροι', info: 'Οι νέοι σπόροι γεννιούνται στο κέντρο και σπρώχνουν τους παλιούς προς τα έξω.' },
+      { obj: rim, name: 'Παλαιότεροι σπόροι', info: 'Μέτρα τις σπείρες προς τις δύο κατευθύνσεις: στη χρυσή γωνία βγαίνουν αριθμοί Fibonacci.' }],
+    values: { d: 137.5 }, params: [{ key: 'd', label: 'Γωνία ανάμεσα σε διαδοχικούς σπόρους (°)', min: 120, max: 150, step: .1 }]
+  };
+  m.changed = () => {
+    for (let i = 0; i < N; i++) {
+      const r = .8 * Math.sqrt((i + .5) / N), t = i * m.values.d * Math.PI / 180;
+      dummy.position.set(Math.cos(t) * r, .06 + .22 * (1 - (r / .8) ** 2), -Math.sin(t) * r); dummy.scale.setScalar(.65 + .5 * r); dummy.updateMatrix();
+      seeds.setMatrixAt(i, dummy.matrix); seeds.setColorAt(i, c.setHSL(.03 + .11 * (r / .8), .95, .3 + .28 * (r / .8)));
+    }
+    seeds.instanceMatrix.needsUpdate = true; seeds.instanceColor.needsUpdate = true; seeds.computeBoundingSphere();
+  };
+  m.update = () => {};
+  m.readout = () => { const d = m.values.d; return Math.abs(d - 137.5) < .06 ? '137,5° είναι η χρυσή γωνία: οι σπόροι γεμίζουν τον χώρο χωρίς κενά' : `${el(d)}°: ψάξε πού ανοίγουν κενά και πού σχηματίζονται ακτίνες`; };
+  m.changed();
+  return m;
+}
+
+function cube(g) {
+  const E = .42, box = new THREE.Group(); g.add(box);
+  const col = ['#ff5a3c', '#ffd23f', '#2fb7a3', '#3d6bff', '#ff8fb0', '#f4f4f0'];
+  const face = c => { const o = new THREE.Group(), geo = new THREE.BoxGeometry(E * .985, .014, E * .985), b = new THREE.Mesh(geo, mat(c)); o.add(b, new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: '#1b2140' }))); o.body = b; return o; };
+  const base = face(col[0]); base.position.y = .01; box.add(base);
+  const hinge = (parent, px, pz, fx, fz, c, axis, sign) => {
+    const p = new THREE.Group(); p.position.set(px, 0, pz); parent.add(p);
+    const f = face(c); f.position.set(fx, 0, fz); p.add(f); return { p, f, axis, sign };
+  };
+  const h = E / 2, H = [hinge(base, 0, -h, 0, -h, col[1], 'x', 1), hinge(base, 0, h, 0, h, col[2], 'x', -1), hinge(base, h, 0, h, 0, col[3], 'z', 1), hinge(base, -h, 0, -h, 0, col[4], 'z', -1)];
+  H.push(hinge(H[0].p, 0, -E, 0, -h, col[5], 'x', 1));
+  const m = {
+    parts: [{ obj: base.body, name: 'Βάση', info: 'Κάθε έδρα του κύβου είναι τετράγωνο με εμβαδόν α².' }, { obj: H[4].f.body, name: 'Καπάκι', info: 'Ποια έδρα θα βρεθεί απέναντί του όταν κλείσει ο κύβος;' },
+      { obj: H[2].f.body, name: 'Παράπλευρη έδρα', info: 'Ο κύβος έχει 4 παράπλευρες έδρες και 2 βάσεις.' }],
+    values: { f: 35, e: 5 }, params: [{ key: 'f', label: 'Δίπλωμα (%)', min: 0, max: 100, step: 1 }, { key: 'e', label: 'Ακμή α (cm)', min: 1, max: 6, step: 1 }]
+  };
+  m.changed = () => { const t = m.values.f / 100 * Math.PI / 2; for (const q of H) q.p.rotation[q.axis] = q.sign * t; box.scale.setScalar(m.values.e / 5); box.position.z = (1 - m.values.f / 100) * E / 2 * m.values.e / 5; };
+  m.update = () => {};
+  m.readout = () => { const e = m.values.e; return `Επιφάνεια 6α² = ${6 * e * e} cm². Όγκος α³ = ${e ** 3} cm³`; };
+  m.changed();
+  return m;
+}
+
+// Μοντέλο GLB του εκπαιδευτικού, σε base64
+async function custom(g, lesson) {
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const buf = Uint8Array.from(atob(lesson.glb), c => c.charCodeAt(0)).buffer;
+  // Ο TextureLoader διαβάζει υφές blob: ακόμη και όπου η σελίδα απαγορεύει fetch
+  const keep = self.createImageBitmap; let gltf;
+  try { self.createImageBitmap = undefined; gltf = await new GLTFLoader().parseAsync(buf, ''); } finally { self.createImageBitmap = keep; }
+  const o = gltf.scene, b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3()), k = 1.3 / (Math.max(s.x, s.y, s.z) || 1), c = b.getCenter(new THREE.Vector3());
+  const w = new THREE.Group(); o.position.sub(new THREE.Vector3(c.x, b.min.y, c.z)); w.add(o); w.scale.setScalar(k); g.add(w);
+  const mix = gltf.animations.length ? new THREE.AnimationMixer(o) : null; gltf.animations.forEach(a => mix.clipAction(a).play());
+  const m = { parts: [], values: { r: 0 }, params: [{ key: 'r', label: 'Περιστροφή (στροφές/λεπτό)', min: 0, max: 20, step: 1 }], readout: () => '' };
+  m.update = dt => { mix?.update(dt); w.rotation.y += dt * m.values.r * Math.PI / 30; };
+  return m;
+}
+
+const MODELS = {
+  solar: ['Ηλιακό σύστημα', solar], molecule: ['Μόρια', molecule], circuit: ['Ηλεκτρικό κύκλωμα', circuit],
+  gears: ['Γρανάζια', gears], sunflower: ['Σπείρες ηλιοτρόπιου', sunflower], cube: ['Ανάπτυγμα κύβου', cube], custom: ['Δικό μου μοντέλο (GLB)', custom]
+};
+
+// Τα έτοιμα μαθήματα. card = αριθμός κάρτας AR, right = θέση σωστής απάντησης.
+const LETTERS = { S: 'Επιστήμη', T: 'Τεχνολογία', E: 'Μηχανική', A: 'Τέχνες', M: 'Μαθηματικά' };
+const LESSONS = [
+  { id: 'solar', card: 1, letter: 'S', model: 'solar', title: 'Το ηλιακό σύστημα', text: 'Οι πλανήτες που είναι πιο κοντά στον Ήλιο κινούνται πιο γρήγορα. Άλλαξε την ταχύτητα του χρόνου και σύγκρινε πόσους γύρους κάνει ο καθένας.', q: 'Όταν η Γη συμπληρώνει έναν γύρο, πόσους έχει κάνει περίπου ο Ερμής;', a: ['Έναν', 'Τέσσερις', 'Δώδεκα'], right: 1, why: '365 ημέρες / 88 ημέρες είναι περίπου 4,2 γύροι.' },
+  { id: 'molecule', card: 2, letter: 'S', model: 'molecule', title: 'Το σχήμα των μορίων', text: 'Τα άτομα δεν ενώνονται σε τυχαίες θέσεις. Διάλεξε μόριο και παρατήρησε τη γωνία ανάμεσα στους δεσμούς.', q: 'Ποιο από αυτά τα μόρια είναι γραμμικό;', a: ['Νερό', 'Αμμωνία', 'Διοξείδιο του άνθρακα'], right: 2, why: 'Στο CO₂ τα τρία άτομα βρίσκονται σε ευθεία, με γωνία 180°.' },
+  { id: 'circuit', card: 3, letter: 'T', model: 'circuit', title: 'Απλό ηλεκτρικό κύκλωμα', text: 'Άνοιξε και κλείσε τον διακόπτη και μετά άλλαξε την τάση. Δες πώς αλλάζουν η ροή των ηλεκτρονίων και η φωτεινότητα.', q: 'Αν διπλασιαστεί η τάση, τι γίνεται με το ρεύμα στον ίδιο αντιστάτη;', a: ['Διπλασιάζεται', 'Μένει ίδιο', 'Μειώνεται στο μισό'], right: 0, why: 'Από τον νόμο του Ohm, I = V / R: το ρεύμα είναι ανάλογο της τάσης.' },
+  { id: 'gears', card: 4, letter: 'E', model: 'gears', title: 'Γρανάζια και λόγος μετάδοσης', text: 'Άλλαξε τα δόντια κάθε γραναζιού. Όσο κερδίζεις σε ροπή, τόσο χάνεις σε ταχύτητα.', q: 'Γρανάζι με 10 δόντια κινεί ένα με 20. Πώς γυρίζει το δεύτερο;', a: ['Διπλάσια γρήγορα', 'Στη μισή ταχύτητα', 'Με την ίδια ταχύτητα'], right: 1, why: 'Σε μία στροφή του μικρού περνούν 10 δόντια, δηλαδή μισή στροφή του μεγάλου.' },
+  { id: 'sunflower', card: 5, letter: 'A', model: 'sunflower', title: 'Οι σπείρες του ηλιοτρόπιου', text: 'Κάθε σπόρος τοποθετείται με σταθερή στροφή ως προς τον προηγούμενο. Μια μικρή αλλαγή στη γωνία αλλάζει όλο το σχέδιο.', q: 'Τι βλέπεις όταν η γωνία γίνει ακριβώς 120°;', a: ['Τρεις ευθείες ακτίνες', 'Ομοιόμορφο γέμισμα', 'Τέλειους κύκλους'], right: 0, why: '120° είναι το 1/3 του κύκλου, οπότε κάθε τρίτος σπόρος πέφτει στην ίδια ακτίνα.' },
+  { id: 'cube', card: 6, letter: 'M', model: 'cube', title: 'Το ανάπτυγμα του κύβου', text: 'Δίπλωσε το επίπεδο σχήμα μέχρι να γίνει κύβος. Μετά άλλαξε την ακμή και σύγκρινε επιφάνεια και όγκο.', q: 'Αν διπλασιαστεί η ακμή, πόσες φορές μεγαλώνει ο όγκος;', a: ['2 φορές', '4 φορές', '8 φορές'], right: 2, why: '(2α)³ = 8α³. Η επιφάνεια μεγαλώνει 4 φορές.' }
+];
+
+// <ar-steam>: παίκτης μαθημάτων AR. Χρειάζεται το three (importmap) και τα cv.js, aruco.js του js-aruco2.
+//   const p = document.querySelector('ar-steam'); p.lessons = LESSONS; p.open('gears');
+
+
+
+
+const DICT = 'ARUCO_MIP_36h12';
+
+/* ---------- Θέση κάρτας από τις 4 γωνίες της ---------- */
+const OBJ = [[-.5, .5], [.5, .5], [.5, -.5], [-.5, -.5]];
+function solve(A, b) {
+  const n = b.length;
+  for (let i = 0; i < n; i++) {
+    let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+    [A[i], A[p]] = [A[p], A[i]];[b[i], b[p]] = [b[p], b[i]]; if (Math.abs(A[i][i]) < 1e-12) return null;
+    for (let r = i + 1; r < n; r++) { const f = A[r][i] / A[i][i]; for (let c = i; c < n; c++) A[r][c] -= f * A[i][c]; b[r] -= f * b[i]; }
+  }
+  const x = Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let c = i + 1; c < n; c++) s -= A[i][c] * x[c]; x[i] = s / A[i][i]; }
+  return x;
+}
+// corners σε pixel, f = εστιακή απόσταση σε pixel. Επιστρέφει θέση και στροφή στο σύστημα της κάμερας του three.
+function cardPose(corners, w, h, f) {
+  const uv = corners.map(c => [(c.x - w / 2) / f, -(c.y - h / 2) / f]), A = [], b = [];
+  uv.forEach(([u, v], i) => { const [X, Y] = OBJ[i]; A.push([X, Y, 1, 0, 0, 0, -u * X, -u * Y], [0, 0, 0, X, Y, 1, -v * X, -v * Y]); b.push(u, v); });
+  const H = solve(A, b); if (!H) return null;
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const q1 = V(H[0], H[3], -H[6]), q2 = V(H[1], H[4], -H[7]), k = 2 / (q1.length() + q2.length());
+  const r1 = q1.normalize(), r3 = r1.clone().cross(q2).normalize(), r2 = r3.clone().cross(r1);
+  let q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(r1, r3, r2.negate())), t = V(H[2] * k, H[5] * k, -k);
+  const step = (q, t, d) => { const a = V(d[0], d[1], d[2]), n = a.length(); return [n ? new THREE.Quaternion().setFromAxisAngle(a.divideScalar(n), n).multiply(q) : q.clone(), t.clone().add(V(d[3], d[4], d[5]))]; };
+  const res = (q, t) => OBJ.flatMap(([X, Y], i) => { const p = V(X, 0, -Y).applyQuaternion(q).add(t); return [p.x / -p.z - uv[i][0], p.y / -p.z - uv[i][1]]; });
+  const sum = r => r.reduce((s, x) => s + x * x, 0);
+  let e = res(q, t), mu = 1e-6;
+  for (let it = 0; it < 12; it++) {
+    const J = Array.from({ length: 6 }, (_, j) => { const d = [0, 0, 0, 0, 0, 0]; d[j] = 1e-5; return res(...step(q, t, d)).map((x, i) => (x - e[i]) / 1e-5); });
+    const N = J.map((a, i) => J.map((c, j) => a.reduce((s, x, n) => s + x * c[n], 0) + (i === j ? mu : 0))), d = solve(N, J.map(a => -a.reduce((s, x, n) => s + x * e[n], 0)));
+    if (!d) break; const [Q, T] = step(q, t, d), E = res(Q, T);
+    if (sum(E) < sum(e)) { q = Q; t = T; e = E; mu /= 5; } else mu *= 10;
+  }
+  return t.z < 0 ? { q, t, err: Math.sqrt(sum(e) / 4) * f } : null;
+}
+
+let det; const detector = () => det ??= new self.AR.Detector({ dictionaryName: DICT, maxHammingDistance: 4 });
+const area = c => Math.abs(c.reduce((s, p, i) => { const n = c[(i + 1) % 4]; return s + p.x * n.y - n.x * p.y; }, 0)) / 2;
+function findCards(img, w, h, width) {
+  const s = Math.min(1, width / Math.max(w, h)), c = findCards.c ??= document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, c.width, c.height);
+  return detector().detect(x.getImageData(0, 0, c.width, c.height))
+    .map(m => ({ id: m.id, corners: m.corners.map(p => ({ x: p.x / s, y: p.y / s })) })).sort((a, b) => area(b.corners) - area(a.corners));
+}
+
+/* ---------- Σκηνή ---------- */
+function makeScene() {
+  const s = new THREE.Scene(), d = new THREE.DirectionalLight('#fff', 2.3);
+  d.position.set(1.5, 3, 2); s.add(new THREE.HemisphereLight('#ffffff', '#8a90b0', 1.9), d); return s;
+}
+function free(o) { o.traverse(x => { x.geometry?.dispose(); for (const m of [x.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } }); }
+async function thumbnails(lessons, size = 240) {
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(size, size, false);
+  const out = {}, cam = new THREE.PerspectiveCamera(30, 1, .1, 20); cam.position.set(0, 2, 2.7); cam.lookAt(0, .18, 0);
+  for (const l of lessons) try { const s = makeScene(), g = new THREE.Group(); s.add(g); const m = await MODELS[l.model][1](g, l); m.update(.02); r.render(s, cam); out[l.id] = r.domElement.toDataURL(); free(g); } catch { }
+  r.dispose(); r.forceContextLoss(); return out;
+}
+
+const CSS = `
+:host{display:block;container-type:inline-size;font:16px/1.5 Commissioner,system-ui,sans-serif;color:var(--ar-ink,#141a3a);--p:var(--ar-panel,#fff);--ln:var(--ar-line,#d5d9ea);--b:#2438c9;--hot:#d93a1c}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+.w{display:grid;background:var(--p);height:100%}
+.st{position:relative;overflow:hidden;height:min(58vh,520px);background:#2438c9 linear-gradient(#ffffff1f 1px,transparent 1px) 0 0/100% 32px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.st::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#ffffff1f 1px,transparent 1px) 0 0/32px 100%}
+.fr{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}.fr>*{position:absolute;inset:0;width:100%;height:100%}
+.lb{pointer-events:none}.lb button{position:absolute;left:0;top:0;pointer-events:auto;font:600 13px/1.2 inherit;font-family:inherit;border:0;border-radius:6px;padding:6px 9px;background:#fff;color:#141a3a;white-space:nowrap;cursor:pointer;box-shadow:0 2px 0 #0003}
+.lb button[aria-pressed=true]{background:#ffd23f}
+.bar{position:absolute;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;z-index:2}.top{top:calc(12px + env(safe-area-inset-top,0px));justify-content:flex-end}.bot{bottom:12px;flex-wrap:nowrap}.bot .btn{padding-inline:12px;line-height:1.2}
+button,select{font:inherit}.btn{min-height:44px;padding:9px 16px;border:0;border-radius:8px;background:#fff;color:#141a3a;font-weight:650;cursor:pointer}.btn.hot{background:var(--hot);color:#fff}
+.btn[aria-pressed=true]{background:#ffd23f}
+:focus-visible{outline:3px solid #ffd23f;outline-offset:2px;box-shadow:0 0 0 2px #141a3a}
+.msg{position:absolute;left:16px;right:16px;top:calc(68px + env(safe-area-inset-top,0px));margin:auto;width:fit-content;max-width:420px;background:#141a3af0;color:#fff;border-radius:8px;padding:10px 14px;z-index:2;text-align:center;pointer-events:none}
+.inf{position:absolute;left:12px;right:12px;bottom:68px;background:#fff;color:#141a3a;border-radius:8px;padding:10px 14px;z-index:2;max-width:440px}.inf b{display:block}
+.pn{padding:18px 16px 22px;display:grid;gap:14px;align-content:start}
+h2{margin:0;font-size:24px;line-height:1.15;font-weight:750;text-wrap:balance}p{margin:0}.sub{font-size:14px;opacity:.8}
+.c label{display:flex;justify-content:space-between;gap:12px;font-weight:600;font-size:15px}.c{display:grid;gap:12px}output{font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--hot)}.tg{align-items:center;min-height:44px;cursor:pointer}.tg input{width:26px;height:26px;accent-color:var(--hot)}
+select{width:100%;min-height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--p);color:inherit;padding:0 10px;margin-top:4px}
+.ro{background:#ffd23f;color:#141a3a;border-radius:8px;padding:10px 14px;font-weight:600;font-variant-numeric:tabular-nums}
+.q{border-top:1px solid var(--ln);padding-top:14px;display:grid;gap:8px}.q button{min-height:44px;text-align:start;padding:9px 14px;border:1px solid var(--ln);border-radius:8px;background:none;color:inherit;cursor:pointer}
+.q .ok{background:#0f7a55;color:#fff}.q .no{background:#b3261e;color:#fff}
+@container(min-width:760px){.w{grid-template-columns:minmax(0,1fr) 340px}.st{height:600px}.pn{max-height:600px;overflow:auto;padding:24px}}
+:host([mode=ar]){position:fixed;inset:0;z-index:50}:host([mode=ar]) #txt,:host([mode=ar]) #note{order:5}:host([mode=ar]) .q{order:6}:host([mode=ar]) .st{height:auto;background:#000}:host([mode=ar]) .st::before{display:none}
+:host([mode=ar]) .w{grid-template-rows:minmax(0,1fr) minmax(0,auto)}:host([mode=ar]) .pn{max-height:34vh;max-height:34dvh;overflow:auto;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+@container(min-width:760px){:host([mode=ar]) .w{grid-template-rows:minmax(0,1fr)}:host([mode=ar]) .pn{max-height:none}}
+`;
+const HTML = `<div class="w"><div class="st"><div class="fr"><video playsinline muted hidden></video><canvas class="ph" hidden></canvas><canvas class="gl"></canvas><div class="lb"></div></div>
+<div class="bar top"><button class="btn" id="lab" aria-pressed="true">Ετικέτες</button><button class="btn" id="hold" aria-pressed="false" hidden>Χωρίς κάρτα</button><button class="btn" id="x" hidden>Κλείσιμο</button></div>
+<p class="msg" role="status" hidden></p><div class="inf" hidden><b></b><span></span></div>
+<div class="bar bot"><button class="btn hot" id="cam">Άνοιγμα κάμερας</button><button class="btn" id="pic">Φωτογραφία κάρτας</button><input type="file" accept="image/*" id="file" hidden></div></div>
+<div class="pn"><div><p class="sub" id="let"></p><h2></h2></div><p id="txt"></p><div class="c"></div><p class="ro" hidden></p><p class="sub" id="note"></p><div class="q"></div></div></div>`;
+
+class ArSteam extends HTMLElement {
+  #L = []; #t = 0; #seq = 0;
+  constructor() {
+    super(); const r = this.attachShadow({ mode: 'open' }); r.innerHTML = `<style>${CSS}</style>${HTML}`;
+    this.$ = s => r.querySelector(s);
+    this.view = { yaw: .5, pitch: .62, zoom: 1 }; this.pose = null; this.labels = true;
+    const on = (s, f) => this.$(s).addEventListener('click', f);
+    on('#cam', () => this.camera()); on('#pic', () => this.$('#file').click()); on('#x', () => this.stop());
+    on('#lab', () => { this.labels = !this.labels; this.$('#lab').setAttribute('aria-pressed', this.labels); });
+    on('#hold', () => { this.float = !this.float; this.pose = null; this.$('#hold').setAttribute('aria-pressed', this.float); });
+    this.$('#file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) this.photo(f); });
+    this.#gestures();
+  }
+  connectedCallback() {
+    if (!this.r) {
+      try { this.r = new THREE.WebGLRenderer({ canvas: this.$('.gl'), antialias: true, alpha: true }); } catch { this.say('Ο browser δεν υποστηρίζει γραφικά WebGL.'); return; }
+      this.r.setPixelRatio(Math.min(2, devicePixelRatio)); this.scene = makeScene(); this.root = new THREE.Group(); this.root.visible = false; this.scene.add(this.root);
+      this.cam = new THREE.PerspectiveCamera(30, 1, .05, 60); this.ray = new THREE.Raycaster();
+    }
+    this.r.setAnimationLoop(t => this.#frame(t));
+  }
+  disconnectedCallback() { this.stop(); this.r?.setAnimationLoop(null); }
+  get lessons() { return this.#L; }
+  set lessons(v) { this.#L = v; if (v.length) this.open(this.lesson && v.some(l => l.id === this.lesson.id) ? this.lesson.id : v[0].id); }
+  say(t) { const m = this.$('.msg'); if (m.textContent !== t) m.textContent = t; m.hidden = !t; }
+
+  async open(id) {
+    const l = this.#L.find(x => x.id === id); if (!l) return; const n = ++this.#seq, g = new THREE.Group(); this.lesson = l;
+    this.$('h2').textContent = l.title; this.$('#txt').textContent = l.text; this.$('#let').textContent = `${LETTERS[l.letter] ?? ''}, κάρτα ${l.card}`;
+    this.#quiz(l); this.pick(null); let m;
+    try { m = await MODELS[l.model][1](g, l); if (n === this.#seq && this.mode !== 'ar') this.say(''); }
+    catch (e) { console.error(e); if (n === this.#seq) this.say('Το αρχείο 3D δεν άνοιξε. Χρειάζεται GLB χωρίς συμπίεση Draco.'); m = { parts: [], params: [], values: {}, update() { }, readout: () => '' }; }
+    if (n !== this.#seq) { free(g); return; }
+    if (this.g) { this.root?.remove(this.g); free(this.g); }
+    this.g = g; this.m = m; this.root?.add(g); this.#controls(); this.view.zoom = 1;
+    this.dispatchEvent(new CustomEvent('lessonchange', { detail: l }));
+  }
+  #controls() {
+    const box = this.$('.c'), m = this.m; box.replaceChildren(); this.$('#note').textContent = m.note ?? ''; this.$('#note').hidden = !m.note;
+    for (const p of m.params) {
+      const l = document.createElement('label'), set = v => { m.values[p.key] = v; m.changed?.(); this.pick(null); };
+      if (p.options) {
+        l.style.display = 'block'; l.append(p.label); const s = document.createElement('select'); s.id = 'p-' + p.key; for (const [v, t] of p.options) s.add(new Option(t, v)); s.value = m.values[p.key]; s.onchange = () => set(s.value); l.append(s); box.append(l);
+      } else {
+        const i = document.createElement('input'); i.id = 'p-' + p.key;
+        if (p.toggle) { l.className = 'tg'; i.type = 'checkbox'; i.checked = m.values[p.key]; i.onchange = () => set(i.checked); l.append(p.label, i); box.append(l); }
+        else {
+          const o = document.createElement('output'), show = () => o.textContent = m.values[p.key].toLocaleString('el-GR');
+          i.type = 'range'; i.min = p.min; i.max = p.max; i.step = p.step; i.value = m.values[p.key]; i.oninput = () => { set(+i.value); show(); }; show();
+          l.htmlFor = i.id; l.append(p.label, o); const d = document.createElement('div'); d.append(l, i); box.append(d);
+        }
+      }
+    }
+  }
+  #quiz(l) {
+    const q = this.$('.q'); q.replaceChildren(); q.hidden = !l.q; if (!l.q) return;
+    const t = document.createElement('b'), f = document.createElement('p'); t.textContent = l.q; f.setAttribute('role', 'status'); q.append(t);
+    l.a.forEach((a, i) => { if (!a) return; const b = document.createElement('button'); b.textContent = a; b.onclick = () => { q.querySelectorAll('button').forEach(x => x.className = ''); const ok = i === l.right; b.className = ok ? 'ok' : 'no'; f.textContent = ok ? 'Σωστό. ' + (l.why ?? '') : 'Όχι ακόμη. Πειραματίσου με το μοντέλο και ξαναδοκίμασε.'; }; q.append(b); });
+    q.append(f);
+  }
+  pick(i) {
+    this.sel = i; const p = this.m?.parts[i], b = this.$('.inf'); b.hidden = i == null || !p; if (!p) return;
+    b.querySelector('b').textContent = p.name; b.querySelector('span').textContent = p.info;
+  }
+
+  /* κάμερα και φωτογραφία */
+  #enter() { this.mode = 'ar'; this.setAttribute('mode', 'ar'); this.pose = null; this.float = false; this.$('#hold').setAttribute('aria-pressed', false); this.$('#hold').hidden = this.$('#x').hidden = false; this.$('#cam').hidden = true; this.view.zoom = 1; this.view.yaw = 0; }
+  async camera() {
+    if (this.busy) return; this.busy = true; let s;
+    try {
+      if (!self.AR) throw Object.assign(new Error('aruco'), { name: 'Lib' });
+      s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+      const v = this.$('video'); v.srcObject = s; await v.play(); this.stop(); this.stream = s; v.srcObject = s; v.play().catch(() => { }); v.hidden = false; this.#enter();
+    } catch (e) {
+      s?.getTracks().forEach(t => t.stop());
+      this.say(e.name === 'Lib' ? 'Δεν φορτώθηκε η αναγνώριση καρτών. Έλεγξε τη σύνδεση και άνοιξε ξανά τη σελίδα.' : e.name === 'NotFoundError' ? 'Δεν βρέθηκε κάμερα στη συσκευή. Δοκίμασε «Φωτογραφία κάρτας».' : 'Η κάμερα δεν είναι διαθέσιμη εδώ. Δοκίμασε «Φωτογραφία κάρτας» ή άνοιξε τη σελίδα στο Safari ή στο Chrome.');
+    } finally { this.busy = false; }
+  }
+  async photo(file) {
+    const url = URL.createObjectURL(file), img = new Image(); img.src = url;
+    try { await img.decode(); } catch { this.say('Η εικόνα δεν άνοιξε. Δοκίμασε JPG ή PNG.'); return; } finally { URL.revokeObjectURL(url); }
+    if (!self.AR) { this.say('Δεν φορτώθηκε η αναγνώριση καρτών. Έλεγξε τη σύνδεση.'); return; }
+    this.stop(); const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = this.$('.ph'); c.width = img.naturalWidth * k; c.height = img.naturalHeight * k;
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); c.hidden = false; this.#enter(); this.still = true;
+    let hit; for (const w of [1600, 1000, 640, 400]) if (hit = findCards(c, c.width, c.height, w).find(m => this.#L.some(l => l.card === m.id))) break;
+    if (hit) { this.say(''); this.#see(hit, c.width, c.height, .75, true); } else { this.float = true; this.$('#hold').setAttribute('aria-pressed', true); this.say('Δεν βρέθηκε κάρτα. Βγάλε τη φωτογραφία με όλη την κάρτα και το λευκό περιθώριό της μέσα στο κάδρο.'); }
+  }
+  stop() {
+    this.stream?.getTracks().forEach(t => t.stop()); this.stream = null; this.still = false; this.mode = null; this.removeAttribute('mode'); this.pose = this.goal = null; this.float = false; const v = this.$('video'); v.srcObject = null; v.hidden = true; this.$('.ph').hidden = true;
+    this.$('#hold').hidden = this.$('#x').hidden = true; this.$('#cam').hidden = false; this.view = { yaw: .5, pitch: .62, zoom: 1 }; this.say('');
+  }
+  #see(m, w, h, fr, snap) {
+    const p = cardPose(m.corners, w, h, fr * Math.max(w, h)); if (!p) return;
+    const l = this.#L.find(x => x.card === m.id);
+    if (l.id !== this.lesson.id) { if (!snap && this.cand !== l.id) { this.cand = l.id; this.cn = 0; } if (!snap && ++this.cn < 3) return; this.cand = null; this.pose = null; this.open(l.id); }
+    this.seen = performance.now(); this.goal = p; if (!this.pose || snap) this.pose = { q: p.q.clone(), t: p.t.clone() };
+  }
+
+  #gestures() {
+    const st = this.$('.st'), P = new Map(); let moved, gap;
+    const dist = () => { const [a, b] = [...P.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    st.addEventListener('pointerdown', e => { if (e.target.closest('button,.inf')) return; st.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = P.size > 1 ? 99 : 0; if (P.size === 2) gap = dist(); });
+    st.addEventListener('pointermove', e => {
+      const o = P.get(e.pointerId); if (!o) return; const dx = e.clientX - o.x, dy = e.clientY - o.y; o.x = e.clientX; o.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+      if (P.size === 2) { const d = dist(); this.#zoom(d / gap); gap = d; } else { this.view.yaw += dx * .009; this.view.pitch = Math.min(1.5, Math.max(-.1, this.view.pitch + dy * .007)); }
+    });
+    const up = e => { if (P.delete(e.pointerId) && e.type === 'pointerup' && moved < 6) this.#tap(e); };
+    st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+    st.addEventListener('wheel', e => { if (this.mode !== 'ar' && !e.ctrlKey) return; e.preventDefault(); this.#zoom(Math.exp(-e.deltaY * .002)); }, { passive: false });
+    st.tabIndex = 0; st.setAttribute('aria-label', 'Τρισδιάστατο μοντέλο. Βέλη για περιστροφή, συν και πλην για μέγεθος.');
+    st.addEventListener('keydown', e => { if (e.target !== st) return; const v = this.view, k = { ArrowLeft: () => v.yaw -= .15, ArrowRight: () => v.yaw += .15, ArrowUp: () => v.pitch = Math.max(-.1, v.pitch - .1), ArrowDown: () => v.pitch = Math.min(1.5, v.pitch + .1), '+': () => this.#zoom(1.1), '=': () => this.#zoom(1.1), '-': () => this.#zoom(.9) }[e.key]; if (k) { k(); e.preventDefault(); } });
+  }
+  #zoom(k) { this.view.zoom = Math.min(3, Math.max(.4, this.view.zoom * k)); }
+  #tap(e) {
+    if (!this.root?.visible || !this.m) return; const b = this.$('.gl').getBoundingClientRect();
+    this.ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), this.cam);
+    const h = this.ray.intersectObject(this.g, true)[0]; let i = -1; for (let o = h?.object; o && i < 0; o = o.parent) i = this.m.parts.findIndex(p => p.obj === o); this.pick(i < 0 ? null : i);
+  }
+
+  #frame(t) {
+    const dt = Math.min(.05, (t - this.#t) / 1000 || 0); this.#t = t; if (!this.m) return;
+    const st = this.$('.st'), W = st.clientWidth, H = st.clientHeight, v = this.$('video'), ph = this.$('.ph'), ar = this.mode === 'ar'; if (!W || !H) return;
+    let w = W, h = H, sw, sh, fr = .85;
+    if (ar) { sw = this.still ? ph.width : v.videoWidth; sh = this.still ? ph.height : v.videoHeight; if (!sw) return; if (this.still) fr = .75; const k = this.still ? Math.min(W / sw, H / sh) : Math.max(W / sw, H / sh); w = sw * k; h = sh * k; }
+    w = Math.round(w); h = Math.round(h); const pr = Math.min(2, devicePixelRatio);
+    if (this.fw !== w || this.fh !== h || this.pr !== pr) { this.fw = w; this.fh = h; this.pr = pr; this.r.setPixelRatio(pr); this.r.setSize(w, h, false); const f = this.$('.fr').style; f.width = w + 'px'; f.height = h + 'px'; }
+    this.cam.fov = ar ? 2 * Math.atan(sh / 2 / (fr * Math.max(sw, sh))) * 180 / Math.PI : 30; this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+    if (ar && !this.still && !this.float && !document.hidden && t - (this.dt ?? 0) > 45 && v.readyState > 1) {
+      this.dt = t; const m = findCards(v, sw, sh, 640).find(m => this.#L.some(l => l.card === m.id)); if (m) this.#see(m, sw, sh, fr);
+      if (performance.now() - (this.seen ?? 0) > 700) { this.pose = this.goal = null; this.say('Στρέψε την κάμερα σε μια κάρτα AR, με το λευκό περιθώριό της μέσα στο κάδρο.'); } else this.say('');
+    }
+    const R = this.root, V = this.view;
+    if (ar && !this.float) {
+      R.visible = !!this.pose; if (this.pose) { const k = this.still ? 1 : 1 - Math.exp(-dt * 14); this.pose.t.lerp(this.goal.t, k); this.pose.q.slerp(this.goal.q, k); R.position.copy(this.pose.t); R.quaternion.copy(this.pose.q); }
+      this.g.rotation.y = V.yaw;
+    } else {
+      if (ar && !this.still) this.say('');
+      const half = Math.tan(this.cam.fov * Math.PI / 360), d = 1.2 / (half * Math.min(1, w / h, ar ? W / w : 1, ar ? W / h : 1));
+      R.visible = true; R.quaternion.setFromEuler(new THREE.Euler(V.pitch, 0, 0)); R.position.set(0, -.12, -d); this.g.rotation.y = V.yaw;
+    }
+    this.g.scale.setScalar(V.zoom); this.m.update(dt); this.r.render(this.scene, this.cam); this.#labels(w, h, W, H);
+    if (t - (this.rt ?? 0) > 150) { this.rt = t; const s = this.m.readout(), o = this.$('.ro'); if (o.textContent !== s) o.textContent = s; o.hidden = !s; }
+  }
+  #labels(w, h, W, H) {
+    const box = this.$('.lb'), P = this.m.parts; while (box.children.length > P.length) box.lastChild.remove();
+    while (box.children.length < P.length) { const b = document.createElement('button'), i = box.children.length; b.onclick = () => this.pick(this.sel === i ? null : i); box.append(b); }
+    const used = [], p = new THREE.Vector3(), L = (w - W) / 2, T = (h - H) / 2, order = P.map((_, i) => i).sort((a, b) => (b === this.sel) - (a === this.sel));
+    for (const i of order) {
+      const b = box.children[i]; if (b.textContent !== P[i].name) { b.textContent = P[i].name; b.w = 0; } b.setAttribute('aria-pressed', i === this.sel);
+      let show = this.root.visible && (this.labels || i === this.sel);
+      if (show) {
+        b.style.display = ''; b.w ||= b.offsetWidth; P[i].obj.getWorldPosition(p).project(this.cam);
+        const x = Math.min(L + W - b.w - 6, Math.max(L + 6, (p.x + 1) / 2 * w - b.w / 2)), y = (1 - p.y) / 2 * h - 44, hit = used.some(u => x < u[0] + u[2] + 3 && u[0] < x + b.w + 3 && Math.abs(y - u[1]) < 31);
+        show = p.z < 1 && !hit && y > T + 62 && y < T + H - 70; if (show) { used.push([x, y, b.w]); b.style.transform = `translate(${x}px,${y}px)`; }
+      }
+      b.style.display = show ? '' : 'none';
+    }
+  }
+}
+customElements.define('ar-steam', ArSteam);
+
+const all = JSON.parse(document.getElementById('data').textContent), nav = document.querySelector('nav'), p = document.querySelector('ar-steam');
+all.forEach(l => { const b = document.createElement('button'); b.textContent = l.title; b.onclick = () => p.open(l.id); nav.append(b); });
+p.addEventListener('lessonchange', e => [...nav.children].forEach((b, i) => b.setAttribute('aria-pressed', all[i].id === e.detail.id)));
+const want = () => { const h = decodeURIComponent(location.hash.slice(1)); if (all.some(l => l.id === h)) p.open(h); };
+p.lessons = all; want(); addEventListener('hashchange', want);
+</script></body></html>

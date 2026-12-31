@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="el"><head><meta charset="utf-8"><title>Εργαστήριο STEAM AR</title>
+<meta name="claude:search" content="Εργαλείο επαυξημένης πραγματικότητας (AR) για μαθήματα STEAM. Ο εκπαιδευτικός διαλέγει ή φτιάχνει μάθημα με τρισδιάστατο μοντέλο, δοκιμάζει κάρτες AR με την κάμερα και κατεβάζει έτοιμη εφαρμογή για μαθητές. Augmented reality lesson builder with marker cards, cobalt blue stage and yellow accents.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;600;750&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1330);--ink:light-dark(#141a3a,#eef0fb);--ln:light-dark(#d5d9ea,#38406f);--soft:light-dark(#fff3c2,#1b2250);--ar-panel:light-dark(#fff,#161c42);--ar-ink:var(--ink);--ar-line:var(--ln);--hot:#d93a1c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Commissioner,system-ui,sans-serif;overflow-x:clip}
+.in{max-width:1240px;margin:auto;padding:0 max(16px,3vw)}
+header{padding:20px 0 14px}h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:750;text-wrap:balance}h2{font-size:28px;line-height:1.15;margin:0 0 8px;font-weight:750;text-wrap:balance}p{margin:0 0 12px;max-width:68ch}
+#list{display:flex;gap:10px;overflow-x:auto;padding:6px 3px 14px;scroll-snap-type:x proximity}
+#list button{flex:0 0 132px;display:flex;flex-direction:column;justify-content:flex-start;scroll-snap-align:start;border:0;border-radius:10px;background:var(--soft);color:inherit;padding:0 0 10px;text-align:start;overflow:hidden;font:600 14px/1.25 Commissioner,system-ui,sans-serif;cursor:pointer}
+#list button[aria-pressed=true]{outline:3px solid var(--hot)}#list i{display:block;width:100%;flex:none;height:92px;background:#2438c9 center/126px no-repeat;margin-bottom:8px}#list span{display:block;padding:0 10px}
+ar-steam{overflow:clip;min-height:420px;background:#2438c9}
+section{padding:clamp(28px,4vw,52px) 0}.y{background:#ffd23f;color:#141a3a}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}form>.f{grid-column:1/-1}@media(max-width:640px){form{grid-template-columns:minmax(0,1fr)}}
+label{font-weight:600;font-size:15px;display:block}input:not([type=radio]),select,textarea{width:100%;min-height:44px;font:16px/1.4 Commissioner,system-ui,sans-serif;color:inherit;background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:10px 12px;margin-top:4px}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:600;font-size:15px;padding:0}.an{display:flex;gap:10px;align-items:center}.an input[type=radio]{width:24px;height:24px;flex:none;accent-color:var(--hot)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.b{min-height:44px;padding:10px 18px;border:1px solid currentColor;border-radius:8px;background:none;color:inherit;font:650 16px/1.3 Commissioner,system-ui,sans-serif;cursor:pointer}.b.hot{background:var(--hot);border-color:var(--hot);color:#fff}
+.y .b:not(.hot){background:#fff}:focus-visible{outline:3px solid #ffd23f;outline-offset:2px;box-shadow:0 0 0 2px #141a3a}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin:18px 0}#cards button{border:0;border-radius:8px;background:#fff;color:#141a3a;padding:10px;font:600 14px/1.25 Commissioner,system-ui,sans-serif;cursor:pointer}#cards svg{display:block;width:100%}
+pre{overflow:auto;background:#141a3a;color:#fff;border-radius:8px;padding:14px;font-size:14px;line-height:1.5}
+.steps{padding-left:22px;margin:0 0 16px;max-width:68ch}.steps li{margin-bottom:6px}
+dialog{border:0;border-radius:12px;padding:16px;width:min(92vw,560px);background:#fff;color:#141a3a;text-align:center}dialog::backdrop{background:#141a3ad0}#cards svg,dialog svg{shape-rendering:crispEdges}dialog svg{width:100%;max-height:72vh;display:block}
+#st{min-height:24px;font-weight:600;margin:10px 0 0}.sm{font-size:14px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head><body>
+<div class="in"><header><h1>Εργαστήριο STEAM AR</h1><p>Διάλεξε μάθημα, δείξε την κάρτα του στην κάμερα και το μοντέλο εμφανίζεται πάνω της.</p></header>
+<div id="list" role="group" aria-label="Μαθήματα"></div></div>
+<ar-steam id="ar"></ar-steam>
+
+<section class="y"><div class="in"><h2>Κάρτες AR</h2><p>Πάτησε μια κάρτα για να τη δείξεις μεγάλη στην οθόνη και σημάδεψέ την με το κινητό. Για την τάξη, κατέβασε τις σελίδες A4 και τύπωσέ τες.</p>
+<div id="cards"></div><div class="row" id="pages"></div></div></section>
+
+<section><div class="in"><h2>Φτιάξε το δικό σου μάθημα</h2><p>Οι αλλαγές φαίνονται αμέσως πάνω και αποθηκεύονται μόνο σε αυτόν τον browser.</p>
+<div class="row" style="margin-bottom:18px"><button class="b hot" id="new">Νέο μάθημα</button><button class="b" id="dup">Αντίγραφο</button><button class="b" id="del">Διαγραφή</button><button class="b" id="undo" hidden>Αναίρεση διαγραφής</button></div>
+<form id="f"><label>Τίτλος<input id="f-title" maxlength="80"></label><label>Πεδίο STEAM<select id="f-letter"></select></label>
+<label>Μοντέλο<select id="f-model"></select></label><label>Αρχείο GLB, έως 15 MB<input type="file" id="f-glb" accept=".glb,model/gltf-binary"></label>
+<label class="f">Οδηγία προς τους μαθητές<textarea id="f-text" rows="3" maxlength="600"></textarea></label>
+<label class="f">Ερώτηση<input id="f-q" maxlength="200"></label>
+<fieldset class="f"><legend>Απαντήσεις, με επιλεγμένη τη σωστή</legend><div id="ans"></div></fieldset>
+<label class="f">Εξήγηση της σωστής απάντησης<input id="f-why" maxlength="300"></label></form><p id="st" role="status"></p></div></section>
+
+<section class="y"><div class="in"><h2>Βάλε το AR στη δική σου εφαρμογή</h2>
+<ol class="steps"><li>Κατέβασε την εφαρμογή μαθητών. Είναι ένα αρχείο με όλα τα μαθήματα της λίστας.</li><li>Ανέβασέ το σε σελίδα με https, για παράδειγμα στον ιστότοπο του σχολείου. Χωρίς https τα κινητά δεν δίνουν κάμερα.</li><li>Δώσε το link στους μαθητές ή ενσωμάτωσέ το με τον παρακάτω κώδικα.</li></ol>
+<div class="row" style="margin-bottom:16px"><button class="b hot" id="exp">Λήψη εφαρμογής μαθητών</button><button class="b" id="copy">Αντιγραφή κώδικα</button></div>
+<pre id="code"></pre><p class="sm" id="es" role="status"></p><p class="sm">Οι μαθητές δεν χρειάζονται λογαριασμό ή εγκατάσταση. Η εικόνα της κάμερας αναλύεται μέσα στη συσκευή και δεν στέλνεται πουθενά.</p></div></section>
+<dialog id="dlg" aria-label="Κάρτα AR"><div id="big"></div><p id="bt" style="margin:8px 0"></p><button class="b" id="dx">Κλείσιμο</button></dialog>
+<script src="https://cdn.jsdelivr.net/npm/js-aruco2@2.0.0/src/cv.js"></script><script src="https://cdn.jsdelivr.net/npm/js-aruco2@2.0.0/src/aruco.js"></script>
+<script type="module" src="studio.js"></script></body></html>
