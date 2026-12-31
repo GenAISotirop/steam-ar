@@ -20,8 +20,12 @@
 
 ## Δικά σου μαθήματα
 
-Άνοιξε το `studio/`, φτιάξε τα μαθήματα, πάτησε «Λήψη εφαρμογής μαθητών» και αντικατάστησε το `index.html` με το αρχείο που κατέβηκε.
+Άνοιξε το `studio/` και φτιάξε ένα μάθημα. Για το μοντέλο κάνε αναζήτηση στα δωρεάν ή ανέβασε δικό σου GLB. Το «QR για μαθητές» βγάζει φύλλο με το QR και την κάρτα: όλο το μάθημα βρίσκεται μέσα στο link, χωρίς διακομιστή.
+
+Για να αλλάξεις τα μαθήματα της αρχικής σελίδας, πάτησε «Λήψη εφαρμογής μαθητών» και αντικατάστησε το `index.html` με το αρχείο που κατέβηκε.
 
 Η κάμερα χρειάζεται https. Για τοπική δοκιμή: `python3 -m http.server` και `http://localhost:8000`.
 
-Βιβλιοθήκες (MIT, από το jsDelivr): [three.js](https://threejs.org) 0.180.0, [js-aruco2](https://github.com/damianofalcioni/js-aruco2) 2.0.0.
+Βιβλιοθήκες (MIT, από το jsDelivr): [three.js](https://threejs.org) 0.180.0, [js-aruco2](https://github.com/damianofalcioni/js-aruco2) 2.0.0, [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4.
+
+Δωρεάν μοντέλα: [Icosa Gallery](https://icosa.gallery), με άδειες CC BY ή CC0. Το όνομα του δημιουργού εμφανίζεται σε κάθε μάθημα.

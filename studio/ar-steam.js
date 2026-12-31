@@ -2,7 +2,7 @@
 //   const p = document.querySelector('ar-steam'); p.lessons = LESSONS; p.open('gears');
 import * as THREE from 'three';
 import { MODELS } from './models.js';
-import { LETTERS } from './lessons.js';
+import { LETTERS, LESSONS } from './lessons.js';
 
 export const DICT = 'ARUCO_MIP_36h12';
 
@@ -50,6 +50,27 @@ export function findCards(img, w, h, width) {
     .map(m => ({ id: m.id, corners: m.corners.map(p => ({ x: p.x / s, y: p.y / s })) })).sort((a, b) => area(b.corners) - area(a.corners));
 }
 
+/* ---------- Μάθημα μέσα σε link (για QR) ---------- */
+const b64 = u => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const pipe = async (u, T) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new T('deflate-raw'))).arrayBuffer());
+// Επιστρέφει το κομμάτι μετά το # ή null όταν το μάθημα έχει αρχείο που υπάρχει μόνο στη συσκευή
+export async function lessonHash(l) {
+  if (l.model === 'custom') return null;
+  if (LESSONS.some(x => JSON.stringify(x) === JSON.stringify(l))) return '#' + l.id;
+  const s = l.model === 'gallery' ? [l.src.u, l.src.id, l.src.by, l.src.n, l.src.li] : 0;
+  const u = new TextEncoder().encode(JSON.stringify([l.card, l.letter, l.model, l.title, l.text, l.q, l.a, l.right, l.why, s]));
+  return self.CompressionStream ? '#z=' + b64(await pipe(u, CompressionStream)) : '#j=' + b64(u);
+}
+export async function lessonFrom(hash) {
+  const m = /^#([zj])=([\w-]+)$/.exec(hash); if (!m) return null;
+  let u = Uint8Array.from(atob(m[2].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); if (m[1] === 'z') u = await pipe(u, DecompressionStream);
+  const [card, letter, model, title, text, q, a, right, why, s] = JSON.parse(new TextDecoder().decode(u)), T = x => String(x ?? '');
+  if (!Object.hasOwn(MODELS, model) || model === 'custom' || !Number.isInteger(card) || !Array.isArray(a)) return null;
+  const l = { id: 'qr', card, letter: T(letter), model, title: T(title), text: T(text), q: T(q), a: a.slice(0, 3).map(T), right: +right, why: T(why) };
+  if (model === 'gallery') { if (!Array.isArray(s)) return null; l.src = { u: T(s[0]), id: T(s[1]), by: T(s[2]), n: T(s[3]), li: T(s[4]) }; if (/(^|\/)\.\.?(\/|$)/.test(l.src.u)) return null; }
+  return l;
+}
+
 /* ---------- Σκηνή ---------- */
 function makeScene() {
   const s = new THREE.Scene(), d = new THREE.DirectionalLight('#fff', 2.3);
@@ -73,13 +94,13 @@ const CSS = `
 .lb{pointer-events:none}.lb button{position:absolute;left:0;top:0;pointer-events:auto;font:600 13px/1.2 inherit;font-family:inherit;border:0;border-radius:6px;padding:6px 9px;background:#fff;color:#141a3a;white-space:nowrap;cursor:pointer;box-shadow:0 2px 0 #0003}
 .lb button[aria-pressed=true]{background:#ffd23f}
 .bar{position:absolute;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;z-index:2}.top{top:calc(12px + env(safe-area-inset-top,0px));justify-content:flex-end}.bot{bottom:12px;flex-wrap:nowrap}.bot .btn{padding-inline:12px;line-height:1.2}
-button,select{font:inherit}.btn{min-height:44px;padding:9px 16px;border:0;border-radius:8px;background:#fff;color:#141a3a;font-weight:650;cursor:pointer}.btn.hot{background:var(--hot);color:#fff}
+button,select{font:inherit}.btn{min-height:44px;padding:9px 16px;border:0;border-radius:8px;background:#fff;color:#141a3a;font-weight:650;cursor:pointer;box-shadow:0 0 0 1px #141a3a33,0 2px 6px #141a3a40}.btn.hot{background:var(--hot);color:#fff}
 .btn[aria-pressed=true]{background:#ffd23f}
 :focus-visible{outline:3px solid #ffd23f;outline-offset:2px;box-shadow:0 0 0 2px #141a3a}
 .msg{position:absolute;left:16px;right:16px;top:calc(68px + env(safe-area-inset-top,0px));margin:auto;width:fit-content;max-width:420px;background:#141a3af0;color:#fff;border-radius:8px;padding:10px 14px;z-index:2;text-align:center;pointer-events:none}
 .inf{position:absolute;left:12px;right:12px;bottom:68px;background:#fff;color:#141a3a;border-radius:8px;padding:10px 14px;z-index:2;max-width:440px}.inf b{display:block}
 .pn{padding:18px 16px 22px;display:grid;gap:14px;align-content:start}
-h2{margin:0;font-size:24px;line-height:1.15;font-weight:750;text-wrap:balance}p{margin:0}.sub{font-size:14px;opacity:.8}
+h2{margin:0;font-size:24px;line-height:1.15;font-weight:750;text-wrap:balance}p{margin:0}.sub{font-size:14px;opacity:.8}a.sub{color:inherit;overflow-wrap:anywhere}
 .c label{display:flex;justify-content:space-between;gap:12px;font-weight:600;font-size:15px}.c{display:grid;gap:12px}output{font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--hot)}.tg{align-items:center;min-height:44px;cursor:pointer}.tg input{width:26px;height:26px;accent-color:var(--hot)}
 select{width:100%;min-height:44px;border:1px solid var(--ln);border-radius:8px;background:var(--p);color:inherit;padding:0 10px;margin-top:4px}
@@ -87,7 +108,7 @@ select{width:100%;min-height:44px;border:1px solid var(--ln);border-radius:8px;b
 .q{border-top:1px solid var(--ln);padding-top:14px;display:grid;gap:8px}.q button{min-height:44px;text-align:start;padding:9px 14px;border:1px solid var(--ln);border-radius:8px;background:none;color:inherit;cursor:pointer}
 .q .ok{background:#0f7a55;color:#fff}.q .no{background:#b3261e;color:#fff}
 @container(min-width:760px){.w{grid-template-columns:minmax(0,1fr) 340px}.st{height:600px}.pn{max-height:600px;overflow:auto;padding:24px}}
-:host([mode=ar]){position:fixed;inset:0;z-index:50}:host([mode=ar]) #txt,:host([mode=ar]) #note{order:5}:host([mode=ar]) .q{order:6}:host([mode=ar]) .st{height:auto;background:#000}:host([mode=ar]) .st::before{display:none}
+:host([mode=ar]){position:fixed;inset:0;z-index:50}:host([mode=ar]) #txt,:host([mode=ar]) #note,:host([mode=ar]) #cr{order:7}:host([mode=ar]) .q{order:6}:host([mode=ar]) .st{height:auto;background:#000}:host([mode=ar]) .st::before{display:none}
 :host([mode=ar]) .w{grid-template-rows:minmax(0,1fr) minmax(0,auto)}:host([mode=ar]) .pn{max-height:34vh;max-height:34dvh;overflow:auto;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 @container(min-width:760px){:host([mode=ar]) .w{grid-template-rows:minmax(0,1fr)}:host([mode=ar]) .pn{max-height:none}}
 `;
@@ -95,7 +116,7 @@ const HTML = `<div class="w"><div class="st"><div class="fr"><video playsinline 
 <div class="bar top"><button class="btn" id="lab" aria-pressed="true">Ετικέτες</button><button class="btn" id="hold" aria-pressed="false" hidden>Χωρίς κάρτα</button><button class="btn" id="x" hidden>Κλείσιμο</button></div>
 <p class="msg" role="status" hidden></p><div class="inf" hidden><b></b><span></span></div>
 <div class="bar bot"><button class="btn hot" id="cam">Άνοιγμα κάμερας</button><button class="btn" id="pic">Φωτογραφία κάρτας</button><input type="file" accept="image/*" id="file" hidden></div></div>
-<div class="pn"><div><p class="sub" id="let"></p><h2></h2></div><p id="txt"></p><div class="c"></div><p class="ro" hidden></p><p class="sub" id="note"></p><div class="q"></div></div></div>`;
+<div class="pn"><div><p class="sub" id="let"></p><h2></h2></div><p id="txt"></p><div class="c"></div><p class="ro" hidden></p><p class="sub" id="note"></p><a class="sub" id="cr" target="_blank" rel="noopener" hidden></a><div class="q"></div></div></div>`;
 
 export class ArSteam extends HTMLElement {
   #L = []; #t = 0; #seq = 0;
@@ -126,9 +147,9 @@ export class ArSteam extends HTMLElement {
   async open(id) {
     const l = this.#L.find(x => x.id === id); if (!l) return; const n = ++this.#seq, g = new THREE.Group(); this.lesson = l;
     this.$('h2').textContent = l.title; this.$('#txt').textContent = l.text; this.$('#let').textContent = `${LETTERS[l.letter] ?? ''}, κάρτα ${l.card}`;
-    this.#quiz(l); this.pick(null); let m;
+    this.#quiz(l); this.pick(null); if (l.model === 'gallery') this.say('Φορτώνει το μοντέλο…'); let m;
     try { m = await MODELS[l.model][1](g, l); if (n === this.#seq && this.mode !== 'ar') this.say(''); }
-    catch (e) { console.error(e); if (n === this.#seq) this.say('Το αρχείο 3D δεν άνοιξε. Χρειάζεται GLB χωρίς συμπίεση Draco.'); m = { parts: [], params: [], values: {}, update() { }, readout: () => '' }; }
+    catch (e) { console.error(e); if (n === this.#seq) this.say(l.model === 'gallery' ? 'Το δωρεάν μοντέλο δεν κατέβηκε. Έλεγξε τη σύνδεση ή διάλεξε άλλο.' : 'Το αρχείο 3D δεν άνοιξε. Χρειάζεται GLB χωρίς συμπίεση Draco.'); m = { parts: [], params: [], values: {}, update() { }, readout: () => '' }; }
     if (n !== this.#seq) { free(g); return; }
     if (this.g) { this.root?.remove(this.g); free(this.g); }
     this.g = g; this.m = m; this.root?.add(g); this.#controls(); this.view.zoom = 1;
@@ -136,6 +157,7 @@ export class ArSteam extends HTMLElement {
   }
   #controls() {
     const box = this.$('.c'), m = this.m; box.replaceChildren(); this.$('#note').textContent = m.note ?? ''; this.$('#note').hidden = !m.note;
+    const cr = this.$('#cr'); cr.hidden = !m.credit; if (m.credit) { cr.textContent = m.credit.text; cr.href = m.credit.url; }
     for (const p of m.params) {
       const l = document.createElement('label'), set = v => { m.values[p.key] = v; m.changed?.(); this.pick(null); };
       if (p.options) {

@@ -216,22 +216,36 @@ function cube(g) {
   return m;
 }
 
-// Μοντέλο GLB του εκπαιδευτικού, σε base64
-async function custom(g, lesson) {
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const buf = Uint8Array.from(atob(lesson.glb), c => c.charCodeAt(0)).buffer;
-  // Ο TextureLoader διαβάζει υφές blob: ακόμη και όπου η σελίδα απαγορεύει fetch
-  const keep = self.createImageBitmap; let gltf;
-  try { self.createImageBitmap = undefined; gltf = await new GLTFLoader().parseAsync(buf, ''); } finally { self.createImageBitmap = keep; }
-  const o = gltf.scene, b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3()), k = 1.3 / (Math.max(s.x, s.y, s.z) || 1), c = b.getCenter(new THREE.Vector3());
+// Βάζει οποιοδήποτε μοντέλο glTF πάνω στην κάρτα, σε λογικό μέγεθος
+function place(g, gltf) {
+  const o = gltf.scene, drop = []; o.traverse(x => { if (x.isLight || x.isCamera) drop.push(x); }); drop.forEach(x => x.removeFromParent());
+  const b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3()), k = 1.3 / (Math.max(s.x, s.y, s.z) || 1), c = b.getCenter(new THREE.Vector3());
   const w = new THREE.Group(); o.position.sub(new THREE.Vector3(c.x, b.min.y, c.z)); w.add(o); w.scale.setScalar(k); g.add(w);
   const mix = gltf.animations.length ? new THREE.AnimationMixer(o) : null; gltf.animations.forEach(a => mix.clipAction(a).play());
   const m = { parts: [], values: { r: 0 }, params: [{ key: 'r', label: 'Περιστροφή (στροφές/λεπτό)', min: 0, max: 20, step: 1 }], readout: () => '' };
   m.update = dt => { mix?.update(dt); w.rotation.y += dt * m.values.r * Math.PI / 30; };
   return m;
 }
+const loader = async () => new (await import('three/addons/loaders/GLTFLoader.js')).GLTFLoader();
+
+// Μοντέλο GLB του εκπαιδευτικού, σε base64
+async function custom(g, lesson) {
+  const buf = Uint8Array.from(atob(lesson.glb), c => c.charCodeAt(0)).buffer, L = await loader();
+  // Ο TextureLoader διαβάζει υφές blob: ακόμη και όπου η σελίδα απαγορεύει fetch
+  const keep = self.createImageBitmap; let gltf;
+  try { self.createImageBitmap = undefined; gltf = await L.parseAsync(buf, ''); } finally { self.createImageBitmap = keep; }
+  return place(g, gltf);
+}
+
+// Δωρεάν μοντέλο από την Icosa Gallery. lesson.src = { u: διαδρομή αρχείου, id, by: δημιουργός, n: όνομα, li: άδεια }
+export const GALLERY = 'https://s3.us-east-005.backblazeb2.com/icosa-gallery/';
+async function gallery(g, lesson) {
+  const s = lesson.src, m = place(g, await (await loader()).loadAsync(GALLERY + s.u.split('/').map(encodeURIComponent).join('/')));
+  m.credit = { text: `Μοντέλο: «${s.n}» από ${s.by}, ${s.li}, Icosa Gallery`, url: 'https://icosa.gallery/view/' + encodeURIComponent(s.id) };
+  return m;
+}
 
 export const MODELS = {
   solar: ['Ηλιακό σύστημα', solar], molecule: ['Μόρια', molecule], circuit: ['Ηλεκτρικό κύκλωμα', circuit],
-  gears: ['Γρανάζια', gears], sunflower: ['Σπείρες ηλιοτρόπιου', sunflower], cube: ['Ανάπτυγμα κύβου', cube], custom: ['Δικό μου μοντέλο (GLB)', custom]
+  gears: ['Γρανάζια', gears], sunflower: ['Σπείρες ηλιοτρόπιου', sunflower], cube: ['Ανάπτυγμα κύβου', cube], gallery: ['Δωρεάν μοντέλο από αναζήτηση', gallery], custom: ['Δικό μου αρχείο GLB', custom]
 };
