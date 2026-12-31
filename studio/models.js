@@ -217,8 +217,8 @@ function cube(g) {
 }
 
 // Βάζει οποιοδήποτε μοντέλο glTF πάνω στην κάρτα, σε λογικό μέγεθος
-function place(g, gltf) {
-  const o = gltf.scene, drop = []; o.traverse(x => { if (x.isLight || x.isCamera) drop.push(x); }); drop.forEach(x => x.removeFromParent());
+function place(g, gltf, turn) {
+  const o = new THREE.Group(), drop = []; o.add(gltf.scene); if (turn) o.quaternion.fromArray(turn).normalize(); o.traverse(x => { if (x.isLight || x.isCamera) drop.push(x); }); drop.forEach(x => x.removeFromParent());
   const b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3()), k = 1.3 / (Math.max(s.x, s.y, s.z) || 1), c = b.getCenter(new THREE.Vector3());
   const w = new THREE.Group(); o.position.sub(new THREE.Vector3(c.x, b.min.y, c.z)); w.add(o); w.scale.setScalar(k); g.add(w);
   const mix = gltf.animations.length ? new THREE.AnimationMixer(o) : null; gltf.animations.forEach(a => mix.clipAction(a).play());
@@ -226,7 +226,11 @@ function place(g, gltf) {
   m.update = dt => { mix?.update(dt); w.rotation.y += dt * m.values.r * Math.PI / 30; };
   return m;
 }
-const loader = async () => new (await import('three/addons/loaders/GLTFLoader.js')).GLTFLoader();
+let draco; const loader = async () => {
+  const [{ GLTFLoader }, { DRACOLoader }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/loaders/DRACOLoader.js')]);
+  draco ??= new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/libs/draco/gltf/');
+  return new GLTFLoader().setDRACOLoader(draco);
+};
 
 // Μοντέλο GLB του εκπαιδευτικού, σε base64
 async function custom(g, lesson) {
@@ -234,18 +238,68 @@ async function custom(g, lesson) {
   // Ο TextureLoader διαβάζει υφές blob: ακόμη και όπου η σελίδα απαγορεύει fetch
   const keep = self.createImageBitmap; let gltf;
   try { self.createImageBitmap = undefined; gltf = await L.parseAsync(buf, ''); } finally { self.createImageBitmap = keep; }
-  return place(g, gltf);
+  return place(g, gltf, lesson.r);
 }
 
-// Δωρεάν μοντέλο από την Icosa Gallery. lesson.src = { u: διαδρομή αρχείου, id, by: δημιουργός, n: όνομα, li: άδεια }
-export const GALLERY = 'https://s3.us-east-005.backblazeb2.com/icosa-gallery/';
+// Δωρεάν μοντέλο. lesson.src = { h: πηγή, u: διαδρομή αρχείου, id, by: δημιουργός, n: όνομα, li: άδεια, r: στροφή για να στέκεται όρθιο }
+export const SOURCES = {
+  icosa: ['Icosa Gallery', 'https://s3.us-east-005.backblazeb2.com/icosa-gallery/', id => 'https://icosa.gallery/view/' + id],
+  si: ['Smithsonian 3D', 'https://3d-api.si.edu/content/document/3d_package:', id => 'https://3d-api.si.edu/voyager/3d_package:' + id]
+};
 async function gallery(g, lesson) {
-  const s = lesson.src, m = place(g, await (await loader()).loadAsync(GALLERY + s.u.split('/').map(encodeURIComponent).join('/')));
-  m.credit = { text: `Μοντέλο: «${s.n}» από ${s.by}, ${s.li}, Icosa Gallery`, url: 'https://icosa.gallery/view/' + encodeURIComponent(s.id) };
+  const s = lesson.src, [name, base, page] = SOURCES[s.h || 'icosa'];
+  const m = place(g, await (await loader()).loadAsync(base + s.u.split('/').map(encodeURIComponent).join('/')), s.r);
+  m.credit = { text: `Μοντέλο: «${s.n}» από ${s.by}, ${s.li}` + (s.h === 'si' ? '' : ', ' + name), url: page(encodeURIComponent(s.id)) };
   return m;
 }
 
+// Πίνακας που στέκεται πάνω στην κάρτα, για κείμενο, ιστοσελίδες και βίντεο
+export const httpsUrl = u => { try { const x = new URL(String(u).trim()); return x.protocol === 'https:' ? x : null; } catch { return null; } };
+function board(g, draw, w = 1.4, h = .9) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); draw(c.getContext('2d'), c.width, c.height);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const p = new THREE.Group(), face = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t }), 0, 0, .022);
+  p.add(mesh(new THREE.BoxGeometry(w + .05, h + .05, .04), mat('#141a3a')), face); p.rotation.x = -.45; p.position.set(0, h / 2 * Math.cos(.45) + .05, 0); g.add(p);
+  return { parts: [], values: {}, params: [], update() { }, readout: () => '', face, board: p };
+}
+function lines(x, text, width) { const out = []; for (const para of text.split('\n')) { let s = ''; for (const w of para.split(' ')) { if (s && x.measureText(s + ' ' + w).width > width) { out.push(s); s = w; } else s = s ? s + ' ' + w : w; } out.push(s); } return out; }
+const type = (x, size, weight) => x.font = `${weight} ${size}px Commissioner,system-ui,sans-serif`;
+function textBoard(g, l) {
+  return board(g, (x, W, H) => {
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = '#ffd23f'; x.fillRect(0, 0, W, 130); x.fillStyle = '#141a3a'; type(x, 56, 700); x.fillText(l.title || '', 48, 86, W - 96);
+    let size = 60, L; do { size -= 4; type(x, size, 400); L = lines(x, l.text || '', W - 96); } while (size > 24 && L.length * size * 1.35 > H - 190); L.forEach((s, i) => x.fillText(s, 48, 190 + size * .6 + i * size * 1.35));
+  });
+}
+function cover(title, sub, play) {
+  return (x, W, H) => {
+    x.fillStyle = '#2438c9'; x.fillRect(0, 0, W, H); x.fillStyle = '#fff'; x.textAlign = 'center'; type(x, 60, 700); lines(x, title || '', W - 120).slice(0, 2).forEach((s, i) => x.fillText(s, W / 2, 110 + i * 70, W - 80));
+    if (play) { x.fillStyle = '#d93a1c'; x.beginPath(); x.arc(W / 2, H * .58, 105, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(W / 2 - 34, H * .58 - 56); x.lineTo(W / 2 - 34, H * .58 + 56); x.lineTo(W / 2 + 62, H * .58); x.fill(); }
+    else { x.fillStyle = '#ffd23f'; x.fillRect(W / 2 - 260, H * .52, 520, 110); x.fillStyle = '#141a3a'; type(x, 46, 700); x.fillText('Πάτησε για άνοιγμα', W / 2, H * .52 + 71); }
+    x.fillStyle = '#fff'; type(x, 38, 400); x.fillText(sub, W / 2, H - 42, W - 80);
+  };
+}
+function webBoard(g, l) {
+  const u = httpsUrl(l.url), m = board(g, cover(l.title, u ? u.hostname.replace(/^www\./, '') : 'Λείπει η διεύθυνση', false));
+  if (u) m.act = { label: 'Άνοιγμα ιστοσελίδας', link: u.href }; return m;
+}
+function videoBoard(g, l) {
+  const u = httpsUrl(l.url); if (!u) return board(g, cover(l.title, 'Λείπει η διεύθυνση', true));
+  const yt = /(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/.exec(u.href), vm = /vimeo\.com\/(?:video\/)?(\d+)/.exec(u.href), label = 'Αναπαραγωγή βίντεο';
+  if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(u.hostname) && yt || /(^|\.)vimeo\.com$/.test(u.hostname) && vm) {
+    const m = board(g, cover(l.title, yt ? 'YouTube' : 'Vimeo', true)); m.act = { label, frame: yt ? `https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1&playsinline=1&rel=0` : `https://player.vimeo.com/video/${vm[1]}?autoplay=1` }; return m;
+  }
+  // Αρχείο βίντεο: παίζει πάνω στον πίνακα. Αν ο διακομιστής δεν το επιτρέπει, ανοίγει σε κανονικό παίκτη.
+  const m = board(g, cover(l.title, u.hostname, true)), v = document.createElement('video'); v.crossOrigin = 'anonymous'; v.playsInline = true; v.loop = true; v.preload = 'metadata'; m.act = { label, file: u.href };
+  v.onloadeddata = () => { m.ready = true; }; v.src = u.href;
+  m.act.toggle = () => {
+    if (!m.ready && v.error) return false;
+    if (!m.tex) { m.tex = new THREE.VideoTexture(v); m.tex.colorSpace = THREE.SRGBColorSpace; const k = m.face.material; v.play().then(() => { k.map = m.tex; k.needsUpdate = true; }, () => { }); } else v.paused ? v.play().catch(() => { }) : v.pause();
+    return true;
+  };
+  m.dispose = () => { v.pause(); v.removeAttribute('src'); v.load(); m.tex?.dispose(); }; return m;
+}
+
 export const MODELS = {
-  solar: ['Ηλιακό σύστημα', solar], molecule: ['Μόρια', molecule], circuit: ['Ηλεκτρικό κύκλωμα', circuit],
-  gears: ['Γρανάζια', gears], sunflower: ['Σπείρες ηλιοτρόπιου', sunflower], cube: ['Ανάπτυγμα κύβου', cube], gallery: ['Δωρεάν μοντέλο από αναζήτηση', gallery], custom: ['Δικό μου αρχείο GLB', custom]
+  solar: ['3D: Ηλιακό σύστημα', solar], molecule: ['3D: Μόρια', molecule], circuit: ['3D: Ηλεκτρικό κύκλωμα', circuit],
+  gears: ['3D: Γρανάζια', gears], sunflower: ['3D: Σπείρες ηλιοτρόπιου', sunflower], cube: ['3D: Ανάπτυγμα κύβου', cube], text: ['Κείμενο', textBoard], web: ['Ιστοσελίδα', webBoard], video: ['Βίντεο', videoBoard], gallery: ['3D: Δωρεάν μοντέλο από αναζήτηση', gallery], custom: ['3D: Δικό μου αρχείο GLB', custom]
 };

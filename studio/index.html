@@ -26,27 +26,34 @@ pre{overflow:auto;background:#141a3a;color:#fff;border-radius:8px;padding:14px;f
 dialog{border:0;border-radius:12px;padding:16px;width:min(92vw,560px);background:#fff;color:#141a3a;text-align:center}dialog::backdrop{background:#141a3ad0}#cards svg,dialog svg{shape-rendering:crispEdges}dialog svg{width:100%;max-height:72vh;display:block}
 .find{background:var(--soft);border-radius:10px;padding:16px;display:grid;gap:12px}.find input{flex:1 1 200px;margin:0}.find p{margin:0}.chips{gap:8px}.chips .b{padding:8px 14px;font-size:15px}
 #g-res{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}#g-res:empty{display:none}#g-res button{border:0;border-radius:8px;overflow:hidden;padding:0 0 10px;background:#fff;color:#141a3a;text-align:start;font:600 14px/1.3 Commissioner,system-ui,sans-serif;cursor:pointer;display:flex;flex-direction:column}#g-res img{width:100%;height:110px;object-fit:cover;background:#dfe3f3;margin-bottom:8px}#g-res span{padding:0 10px;overflow-wrap:anywhere}#g-res small{font-weight:400;font-size:13px;padding:2px 10px 0;overflow-wrap:anywhere}#g-res button[aria-pressed=true]{outline:3px solid var(--hot)}
+h3{font-size:20px;line-height:1.2;margin:0 0 4px}.chips [aria-pressed=true]{background:#ffd23f;color:#141a3a;border-color:#ffd23f}
+#stages,#s-tools{margin-bottom:12px}#evs{display:grid;gap:12px}#evs:empty{display:none}.ev{background:var(--bg);border-radius:8px;padding:14px;display:grid;gap:10px}.ev ol{margin:0;padding:0;list-style:none;display:grid;gap:10px}.ev select,.ev input{margin:0}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:8px;align-items:center}.ln>.t{grid-column:1}.ib{width:44px;height:44px;border:1px solid var(--ln);border-radius:8px;background:none;color:inherit;font-size:18px;cursor:pointer}.ib:disabled{opacity:.35}.ks{display:flex;gap:4px}
+@media(max-width:640px){.ln{grid-template-columns:minmax(0,1fr) auto}.ln>.t{grid-column:1/-1}.ln>.ks{grid-column:2}}
 #st{min-height:24px;font-weight:600;margin:10px 0 0}.sm{font-size:14px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","qrcode-generator":"https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.mjs","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head><body>
 <div class="in"><header><h1>Εργαστήριο STEAM AR</h1><p>Διάλεξε μάθημα, δείξε την κάρτα του στην κάμερα και το μοντέλο εμφανίζεται πάνω της.</p></header>
 <div id="list" role="group" aria-label="Μαθήματα"></div></div>
-<ar-steam id="ar"></ar-steam>
+<ar-steam id="ar" quiet></ar-steam>
 
 <section class="y"><div class="in"><h2>Κάρτες AR</h2><p>Πάτησε μια κάρτα για να τη δείξεις μεγάλη στην οθόνη και σημάδεψέ την με το κινητό. Για την τάξη, κατέβασε τις σελίδες A4 και τύπωσέ τες.</p>
 <div id="cards"></div><div class="row" id="pages"></div></div></section>
 
 <section><div class="in"><h2>Φτιάξε το δικό σου μάθημα</h2><p>Οι αλλαγές φαίνονται αμέσως πάνω και αποθηκεύονται μόνο σε αυτόν τον browser.</p>
 <div class="row" style="margin-bottom:18px"><button class="b hot" id="new">Νέο μάθημα</button><button class="b" id="qr">QR για μαθητές</button><button class="b" id="dup">Αντίγραφο</button><button class="b" id="del">Διαγραφή</button><button class="b" id="undo" hidden>Αναίρεση διαγραφής</button></div>
-<form id="f"><label>Τίτλος<input id="f-title" maxlength="80"></label><label>Πεδίο STEAM<select id="f-letter"></select></label>
-<label>Μοντέλο<select id="f-model"></select></label><label>Δικό μου αρχείο GLB, έως 15 MB<input type="file" id="f-glb" accept=".glb,model/gltf-binary"></label>
-<div class="f find"><label for="g-find">Αναζήτηση δωρεάν μοντέλου</label><div class="row"><input id="g-find" type="search" maxlength="80" placeholder="π.χ. καρδιά, ηφαίστειο, ρομπότ" enterkeyhint="search"><button type="button" class="b hot" id="g-go">Αναζήτηση</button></div>
-<div class="row chips" id="g-chips"></div><p id="g-st" class="sm" role="status"></p><div id="g-res"></div><button type="button" class="b" id="g-more" hidden>Περισσότερα</button></div>
+<div id="stages" class="row chips" role="group" aria-label="Στάδια"></div><div class="row chips" id="s-tools"><button class="b" id="s-up">Πιο νωρίς</button><button class="b" id="s-down">Πιο αργά</button><button class="b" id="s-del">Διαγραφή σταδίου</button></div>
+<form id="f"><label><span id="n-title">Τίτλος</span><input id="f-title" maxlength="80"></label><label id="w-letter">Πεδίο STEAM<select id="f-letter"></select></label>
+<label>Τι εμφανίζεται πάνω στην κάρτα<select id="f-model"></select></label><label id="w-url">Διεύθυνση https<input id="f-url" type="url" maxlength="500" placeholder="https://"></label><label id="w-glb">Δικό μου αρχείο GLB, έως 15 MB<input type="file" id="f-glb" accept=".glb,model/gltf-binary"></label>
+<div class="f row" id="w-turn"><span>Δεν στέκεται σωστά;</span><button type="button" class="b" id="t-x">Στροφή εμπρός 90°</button><button type="button" class="b" id="t-z">Στροφή στο πλάι 90°</button></div>
+<div class="f find" id="w-find"><label for="g-find">Αναζήτηση δωρεάν μοντέλου</label><div class="row"><input id="g-find" type="search" maxlength="80" placeholder="π.χ. καρδιά, ηφαίστειο, ρομπότ" enterkeyhint="search"><button type="button" class="b hot" id="g-go">Αναζήτηση</button></div>
+<div class="row chips" id="g-src" role="group" aria-label="Πηγή μοντέλων"></div><div class="row chips" id="g-chips"></div><p id="g-st" class="sm" role="status"></p><div id="g-res"></div><button type="button" class="b" id="g-more" hidden>Περισσότερα</button></div>
 <label class="f">Οδηγία προς τους μαθητές<textarea id="f-text" rows="3" maxlength="600"></textarea></label>
 <label class="f">Ερώτηση<input id="f-q" maxlength="200"></label>
 <fieldset class="f"><legend>Απαντήσεις, με επιλεγμένη τη σωστή</legend><div id="ans"></div></fieldset>
-<label class="f">Εξήγηση της σωστής απάντησης<input id="f-why" maxlength="300"></label></form><p id="st" role="status"></p></div></section>
+<label class="f">Εξήγηση της σωστής απάντησης<input id="f-why" maxlength="300"></label>
+<div class="f find"><div><h3>Events</h3><p>Διάλεξε τι θα ξεκινά το event και βάλε τις ενέργειες στη σειρά. Εκτελούνται η μία μετά την άλλη.</p></div><div id="evs"></div><div><button type="button" class="b" id="e-new">Νέο event</button></div></div></form><p id="st" role="status"></p></div></section>
 
 <section class="y"><div class="in"><h2>Βάλε το AR στη δική σου εφαρμογή</h2>
 <p>Για ένα μάθημα αρκεί το «QR για μαθητές» στη φόρμα. Για να βάλεις όλα τα μαθήματα στη δική σου σελίδα:</p><ol class="steps"><li>Κατέβασε την εφαρμογή μαθητών. Είναι ένα αρχείο με όλα τα μαθήματα της λίστας.</li><li>Ανέβασέ το σε σελίδα με https, για παράδειγμα στον ιστότοπο του σχολείου. Χωρίς https τα κινητά δεν δίνουν κάμερα.</li><li>Δώσε το link στους μαθητές ή ενσωμάτωσέ το με τον παρακάτω κώδικα.</li></ol>

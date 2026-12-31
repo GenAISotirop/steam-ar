@@ -1,10 +1,12 @@
 import { LESSONS, LETTERS } from './lessons.js';
-import { MODELS } from './models.js';
-import { thumbnails, DICT, lessonHash } from './ar-steam.js';
-import { search, TOPICS } from './search.js';
+import { MODELS, SOURCES, httpsUrl } from './models.js';
+import { thumbnails, DICT, lessonHash, stagesOf } from './ar-steam.js';
+import { search, museumThumb, museumTurn, TOPICS } from './search.js';
+import { TRIGGERS, ACTIONS, cleanEvents } from './events.js';
 
-const $ = i => document.getElementById(i), ar = $('ar'), F = ['title', 'letter', 'model', 'text', 'q', 'why'];
-let L = structuredClone(LESSONS), cur = L[0], thumbs = {}, gone = null;
+const $ = i => document.getElementById(i), ar = $('ar'), F = ['title', 'model', 'text', 'q', 'why', 'url'], FLAT = ['text', 'web', 'video'];
+// cur = το μάθημα, S = το στάδιο που επεξεργάζεται η φόρμα
+let L = structuredClone(LESSONS), cur = L[0], S = cur, si = 0, thumbs = {}, gone = null;
 
 /* αποθήκευση στον browser (IndexedDB, γιατί τα GLB είναι μεγάλα) */
 const db = new Promise((ok, no) => { const r = indexedDB.open('steam-ar', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }).catch(() => null);
@@ -24,41 +26,91 @@ function list() {
   $('cards').replaceChildren(...L.map(l => { const b = document.createElement('button'), s = document.createElement('span'); b.innerHTML = svg(l.card); s.textContent = `${l.card}. ${l.title}`; b.append(s); b.onclick = () => { $('big').innerHTML = svg(l.card); $('bt').textContent = s.textContent; $('dlg').showModal(); }; return b; }));
   const n = Math.ceil(L.length / 4); $('pages').replaceChildren(...Array.from({ length: n }, (_, p) => { const b = document.createElement('button'); b.className = 'b'; b.textContent = `Λήψη σελίδας A4, ${p + 1} από ${n}`; b.onclick = () => page(p); return b; }));
 }
-function fill() { for (const k of F) $('f-' + k).value = cur[k] ?? ''; [0, 1, 2].forEach(i => { $('a' + i).value = cur.a[i] ?? ''; $('r' + i).checked = cur.right === i; }); $('del').disabled = L.length < 2; }
-function go(l, quiet) { cur = l; list(); fill(); results(); if (!quiet) ar.open(l.id); }
+function fill() {
+  for (const k of F) $('f-' + k).value = S[k] ?? ''; $('f-letter').value = cur.letter; [0, 1, 2].forEach(i => { $('a' + i).value = S.a[i] ?? ''; $('r' + i).checked = S.right === i; }); $('del').disabled = L.length < 2; shape();
+  const A = stagesOf(cur);
+  const add = document.createElement('button'); add.className = 'b hot'; add.textContent = 'Νέο στάδιο'; add.disabled = A.length >= 12;
+  add.onclick = () => { (cur.more ??= []).push({ model: 'text', title: 'Στάδιο ' + (A.length + 1), text: '', q: '', a: ['', '', ''], right: 0, why: '', url: '', ev: [] }); stage(A.length); save(); $('f-title').focus(); };
+  $('stages').replaceChildren(...A.map((x, i) => { const b = document.createElement('button'); b.className = 'b'; b.setAttribute('aria-pressed', i === si); b.onclick = () => stage(i); return b; }), add); names();
+  $('s-tools').hidden = !si; $('s-up').disabled = si < 2; $('s-down').disabled = si === A.length - 1; $('n-title').textContent = si ? 'Τίτλος σταδίου' : 'Τίτλος μαθήματος';
+}
+const kind = m => ({ text: 'κείμενο', web: 'ιστοσελίδα', video: 'βίντεο' })[m] ?? '3D';
+function names() { stagesOf(cur).forEach((x, i) => { $('stages').children[i].textContent = `${i + 1}. ${i ? x.title || 'Χωρίς τίτλο' : 'Αρχή'} (${kind(x.model)})`; }); }
+function shape() { const flat = FLAT.includes(S.model); $('w-url').hidden = !['web', 'video'].includes(S.model); $('w-glb').hidden = $('w-find').hidden = flat; $('w-letter').hidden = si > 0; $('w-turn').hidden = !['gallery', 'custom'].includes(S.model); }
+function stage(i) { si = i; S = stagesOf(cur)[i]; fill(); results(); events(); ar.open(cur.id, i); }
+const shift = d => { const M = cur.more, i = si - 1;[M[i], M[i + d]] = [M[i + d], M[i]]; stage(si + d); save(); };
+function go(l, quiet) { cur = S = l; si = 0; list(); fill(); results(); events(); if (!quiet) ar.open(l.id); }
 async function thumb(l) { Object.assign(thumbs, await thumbnails([l])); list(); }
 
 let tm; $('f').addEventListener('submit', e => e.preventDefault());
 $('f').addEventListener('input', e => {
-  if (['f-glb', 'g-find'].includes(e.target.id)) return; const was = cur.model;
-  for (const k of F) cur[k] = $('f-' + k).value; cur.a = [0, 1, 2].map(i => $('a' + i).value); cur.right = Math.max(0, [0, 1, 2].findIndex(i => $('r' + i).checked));
-  if (cur.model === 'custom' && !cur.glb) { cur.model = was; $('st').textContent = 'Διάλεξε αρχείο GLB στο διπλανό πεδίο.'; $('f-glb').focus(); return; }
-  if (cur.model === 'gallery' && !cur.src) { cur.model = was; $('st').textContent = 'Κάνε αναζήτηση και διάλεξε μοντέλο.'; $('g-find').focus(); return; }
-  if (was !== cur.model) thumb(cur); const l = cur; clearTimeout(tm); tm = setTimeout(() => { list(); if (l === cur) ar.open(l.id); save(); }, 350);
+  if (['f-glb', 'g-find'].includes(e.target.id) || e.target.closest('#evs')) return; const was = S.model;
+  for (const k of F) S[k] = $('f-' + k).value; cur.letter = $('f-letter').value; S.a = [0, 1, 2].map(i => $('a' + i).value); S.right = Math.max(0, [0, 1, 2].findIndex(i => $('r' + i).checked));
+  if (S.model === 'custom' && !S.glb || S.model === 'gallery' && !S.src) { const own = S.model === 'custom'; S.model = was; $('w-glb').hidden = $('w-find').hidden = false; $('st').textContent = own ? 'Διάλεξε αρχείο GLB στο διπλανό πεδίο.' : 'Κάνε αναζήτηση και διάλεξε μοντέλο.'; $(own ? 'f-glb' : 'g-find').focus(); return; }
+  shape(); if (['web', 'video'].includes(S.model) && $('f-url').value && !httpsUrl($('f-url').value)) $('st').textContent = 'Η διεύθυνση πρέπει να ξεκινά με https://';
+  const l = cur, i = si, th = !si && (was !== S.model || FLAT.includes(S.model)); clearTimeout(tm); tm = setTimeout(() => { list(); if (l === cur && i === si) { ar.open(l.id, i); names(); } if (th) thumb(l); save(); }, 400);
 });
 $('f-glb').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 15e6) { $('st').textContent = 'Το αρχείο ξεπερνά τα 15 MB.'; return; }
-  const l = cur, u = await new Promise((y, n) => { const r = new FileReader(); r.onload = () => y(r.result); r.onerror = n; r.readAsDataURL(f); }); if (!atob(u.split(',')[1].slice(0, 8)).startsWith('glTF')) { $('st').textContent = 'Το αρχείο δεν είναι GLB.'; return; }
-  l.glb = u.split(',')[1]; l.model = 'custom'; if (l === cur) { fill(); ar.open(l.id); } thumb(l); save();
+  const l = S, c = cur, i = si, u = await new Promise((y, n) => { const r = new FileReader(); r.onload = () => y(r.result); r.onerror = n; r.readAsDataURL(f); }); if (!atob(u.split(',')[1].slice(0, 8)).startsWith('glTF')) { $('st').textContent = 'Το αρχείο δεν είναι GLB.'; return; }
+  l.glb = u.split(',')[1]; l.model = 'custom'; if (l === S) { fill(); ar.open(c.id, i); } if (!i) thumb(c); save();
 });
 /* δωρεάν μοντέλα */
-let hits = [], next = null, gq = 0;
+let hits = [], next = null, gq = 0, source = 'icosa';
+const KIND = { icosa: 'απλά μοντέλα', si: 'εκθέματα μουσείου' };
+function sources() { $('g-src').replaceChildren(...Object.keys(SOURCES).map(k => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b'; b.textContent = `${SOURCES[k][0]}: ${KIND[k]}`; b.setAttribute('aria-pressed', k === source); b.onclick = () => { source = k; sources(); find(); }; return b; })); }
+sources();
 function results() {
   $('g-res').replaceChildren(...hits.map(h => {
-    const b = document.createElement('button'), i = document.createElement('img'), n = document.createElement('span'), a = document.createElement('small'); b.type = 'button'; i.src = h.thumb; i.alt = ''; i.loading = 'lazy'; n.textContent = h.src.n; a.textContent = `${h.src.by}, ${h.src.li}`;
-    b.setAttribute('aria-pressed', cur.model === 'gallery' && cur.src?.id === h.src.id); b.append(i, n, a);
-    b.onclick = () => { cur.src = h.src; cur.model = 'gallery'; fill(); results(); ar.open(cur.id); thumb(cur); save(); ar.scrollIntoView({ block: 'start' }); }; return b;
+    const b = document.createElement('button'), i = document.createElement('img'), n = document.createElement('span'), a = document.createElement('small'); b.type = 'button'; i.src = h.thumb; i.alt = ''; i.loading = 'lazy'; if (h.doc) i.onerror = () => { i.onerror = null; museumThumb(h.doc).then(u => { if (u) i.src = h.thumb = u; }, () => { }); }; n.textContent = h.src.n; a.textContent = `${h.src.by}, ${h.src.li}`;
+    b.setAttribute('aria-pressed', S.model === 'gallery' && S.src?.id === h.src.id); b.append(i, n, a);
+    b.onclick = async () => { const at = S; if (h.doc && !h.src.r) { $('g-st').textContent = 'Ετοιμάζω το έκθεμα…'; const r = await museumTurn(h.doc).catch(() => null); if (r) h.src.r = r; $('g-st').textContent = ''; if (at !== S) return; } S.src = h.src; S.model = 'gallery'; fill(); results(); ar.open(cur.id, si); if (!si) thumb(cur); save(); ar.scrollIntoView({ block: 'start' }); }; return b;
   })); $('g-more').hidden = !next;
 }
 async function find(more) {
   const q = $('g-find').value.trim(), n = ++gq; if (!q) return; if (!more) { hits = []; next = null; results(); } $('g-st').textContent = 'Αναζήτηση…';
   try {
-    const r = await search(q, more ? next : null); if (n !== gq) return; hits = hits.concat(r.hits); next = r.next; results();
-    $('g-st').textContent = hits.length ? `Αποτελέσματα για «${r.en}». Πάτησε ένα για να μπει στο μάθημα «${cur.title}».` : r.known ? `Δεν βρέθηκαν μοντέλα για «${r.en}».` : 'Δεν ξέρω αυτή τη λέξη στα αγγλικά. Γράψε την στα αγγλικά, γιατί έτσι είναι τα ονόματα των μοντέλων.';
+    const r = await search(q, more ? next : null, source); if (n !== gq) return; hits = hits.concat(r.hits); next = r.next; results();
+    $('g-st').textContent = hits.length ? `Αποτελέσματα για «${r.en}». Πάτησε ένα για να μπει στο «${S.title}».` : r.known ? next ? 'Δεν βρέθηκε κάτι εδώ. Πάτησε «Περισσότερα».' : `Δεν βρέθηκαν μοντέλα για «${r.en}». Δοκίμασε την άλλη πηγή.` : 'Δεν ξέρω αυτή τη λέξη στα αγγλικά. Γράψε την στα αγγλικά, γιατί έτσι είναι τα ονόματα των μοντέλων.';
   } catch { if (n === gq) $('g-st').textContent = self.claude?.use ? 'Η αναζήτηση δεν λειτουργεί μέσα στο Claude. Άνοιξε τη σελίδα στο GitHub: ' + BASE + 'studio/' : 'Η βιβλιοθήκη δεν απαντά. Δοκίμασε ξανά σε λίγο.'; }
 }
 $('g-go').onclick = () => find(); $('g-more').onclick = () => find(true); $('g-find').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); find(); } });
 $('g-chips').replaceChildren(...TOPICS.map(t => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b'; b.textContent = t; b.onclick = () => { $('g-find').value = t; find(); }; return b; }));
+
+// Στροφή 90° γύρω από τον άξονα x ή z, ως τετραδόνιο [x, y, z, w]
+const turn = ax => () => {
+  const o = S.model === 'gallery' ? S.src = { ...S.src } : S, [x, y, z, w] = o.r ?? [0, 0, 0, 1], c = Math.SQRT1_2;
+  o.r = (ax === 'x' ? [w + x, y - z, z + y, w - x] : [x - y, y + x, z + w, w - z]).map(v => +(v * c).toFixed(3)); ar.open(cur.id, si); if (!si) thumb(cur); save();
+};
+$('t-x').onclick = turn('x'); $('t-z').onclick = turn('z');
+
+/* events */
+function field(kind, v, set, label) {
+  if (!kind) return document.createElement('span');
+  let i; if (kind === 'part') { i = document.createElement('select'); const P = [...new Set((ar.base === cur && ar.stage === si ? ar.m?.parts ?? [] : []).map(p => p.name))]; if (v && !P.includes(v)) P.unshift(v); if (!P.length) i.add(new Option('Το μοντέλο δεν έχει μέρη', '')); P.forEach(n => i.add(new Option(n, n))); i.value = v || P[0] || ''; if (!v && P[0]) set(P[0]); }
+  else { i = document.createElement('input'); if (Array.isArray(kind)) { i.type = 'number';[i.min, i.max, , i.step] = kind; i.inputMode = 'decimal'; } else { i.maxLength = 300; i.placeholder = 'Κείμενο'; } i.value = v ?? ''; }
+  i.setAttribute('aria-label', label); i.oninput = () => { set(Array.isArray(kind) ? (i.value === '' ? kind[2] : +i.value) : i.value); keep(); }; return i;
+}
+let em; const keep = () => { clearTimeout(em); em = setTimeout(save, 350); };
+const first = k => Array.isArray(k) ? k[2] : k ? '' : null;
+function pickOne(all, val, change, label) { const s = document.createElement('select'); for (const [k, v] of Object.entries(all)) s.add(new Option(v[0], k)); s.value = val; s.setAttribute('aria-label', label); s.className = 't'; s.onchange = () => change(s.value); return s; }
+const key = (t, label, f, off) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ib'; b.textContent = t; b.setAttribute('aria-label', label); b.disabled = !!off; b.onclick = f; return b; };
+function events() {
+  const E = S.ev ??= [], redo = () => { events(); keep(); };
+  $('evs').replaceChildren(...E.map((e, n) => {
+    const box = document.createElement('div'), top = document.createElement('div'), ol = document.createElement('ol'), foot = document.createElement('div'), h = document.createElement('b'); box.className = 'ev'; top.className = 'ln'; foot.className = 'row'; h.textContent = 'Όταν';
+    top.append(pickOne(TRIGGERS, e.w, v => { e.w = v; e.v = first(TRIGGERS[v][1]); redo(); }, 'Trigger'), field(TRIGGERS[e.w][1], e.v, v => e.v = v, 'Τιμή trigger'), key('×', 'Διαγραφή event', () => { E.splice(n, 1); redo(); }));
+    ol.append(...e.d.map((a, i) => {
+      const li = document.createElement('li'), ks = document.createElement('span'), move = d => { [e.d[i], e.d[i + d]] = [e.d[i + d], e.d[i]]; redo(); }; li.className = 'ln'; ks.className = 'ks';
+      ks.append(key('↑', 'Πιο πάνω', () => move(-1), !i), key('↓', 'Πιο κάτω', () => move(1), i === e.d.length - 1), key('×', 'Διαγραφή ενέργειας', () => { e.d.splice(i, 1); redo(); }));
+      li.append(pickOne(ACTIONS, a[0], v => { a[0] = v; a[1] = first(ACTIONS[v][1]); redo(); }, `Ενέργεια ${i + 1}`), field(ACTIONS[a[0]][1], a[1], v => a[1] = v, `Τιμή ενέργειας ${i + 1}`), ks); return li;
+    }));
+    const add = document.createElement('button'), go = document.createElement('button'); add.type = go.type = 'button'; add.className = 'b'; go.className = 'b hot'; add.textContent = 'Προσθήκη ενέργειας'; go.textContent = 'Δοκιμή';
+    add.disabled = e.d.length >= 12; add.onclick = () => { e.d.push(['say', '']); redo(); $('evs').children[n].querySelector('li:last-child input')?.focus(); }; go.onclick = () => { ar.scrollIntoView({ block: 'start' }); ar.play(cleanEvents([e])[0]); };
+    foot.append(add, go); box.append(h, top, ol, foot); return box;
+  })); $('e-new').disabled = E.length >= 12;
+}
+$('e-new').onclick = () => { S.ev.push({ w: 'tap', v: null, d: [['say', 'Γεια σας!'], ['spin', 1]] }); events(); keep(); };
 
 /* QR: το link περιέχει όλο το μάθημα, οπότε δεν χρειάζεται διακομιστής */
 const BASE = /\/studio\/(index\.html)?$/.test(location.pathname) && location.protocol === 'https:' ? new URL('../', location.href.split('#')[0]).href : 'https://genaisotirop.github.io/steam-ar/';
@@ -69,7 +121,7 @@ $('qr').onclick = async () => {
   else try {
     const { default: qrcode } = await import('qrcode-generator'), url = BASE + h, q = qrcode(0, 'L'); q.addData(url, 'Byte'); q.make(); code = { l, url, q, n: q.getModuleCount() };
     const c = document.createElement('canvas'); drawQR(c.getContext('2d'), code, 0, 0, 0, c); c.style.cssText = 'width:min(100%,60vh);image-rendering:pixelated'; $('qb').append(c);
-    $('qm').textContent = url.length > 1300 ? 'Το QR είναι πολύ πυκνό. Συντόμευσε τα κείμενα ή δείξε το μεγάλο σε οθόνη.' : `Ο μαθητής το σκανάρει με την κάμερα του κινητού, ανοίγει το μάθημα και μετά σημαδεύει την κάρτα ${l.card}. Αν αλλάξεις το μάθημα, βγάλε νέο QR.`;
+    $('qm').textContent = url.length > 1300 ? 'Το QR είναι πολύ πυκνό και ίσως δεν σκανάρεται. Συντόμευσε κείμενα ή στείλε το link. Για μεγάλα μαθήματα, κατέβασε την εφαρμογή μαθητών και ανέβασέ την.' : `Ο μαθητής το σκανάρει με την κάμερα του κινητού, ανοίγει το μάθημα και μετά σημαδεύει την κάρτα ${l.card}. Αν αλλάξεις το μάθημα, βγάλε νέο QR.`;
   } catch { $('qm').textContent = 'Το QR δεν δημιουργήθηκε. Έλεγξε τη σύνδεση ή συντόμευσε τα κείμενα.'; $('qs').hidden = $('qc').hidden = true; }
   $('qd').showModal();
 };
@@ -91,11 +143,12 @@ $('qs').onclick = () => {
 
 const freeCard = () => { let n = 1; while (L.some(l => l.card === n)) n++; return n; };
 const add = l => { L.push(l); ar.lessons = L; go(l); thumb(l); save(); $('f-title').focus(); };
-$('new').onclick = () => add({ id: 'm' + Date.now(), card: freeCard(), letter: 'S', model: 'molecule', title: 'Νέο μάθημα', text: '', q: '', a: ['', '', ''], right: 0, why: '' });
+$('new').onclick = () => add({ id: 'm' + Date.now(), card: freeCard(), letter: 'S', model: 'molecule', title: 'Νέο μάθημα', text: '', q: '', a: ['', '', ''], right: 0, why: '', url: '', ev: [], more: [] });
 $('dup').onclick = () => add({ ...structuredClone(cur), id: 'm' + Date.now(), card: freeCard(), title: cur.title + ' (αντίγραφο)' });
 $('del').onclick = () => { if (L.length < 2) return; const i = L.indexOf(cur); gone = [cur, i]; L.splice(i, 1); ar.lessons = L; go(L[Math.max(0, i - 1)]); save(); $('undo').hidden = false; };
 $('undo').onclick = () => { const [l, i] = gone; if (L.some(x => x.card === l.card)) l.card = freeCard(); L.splice(i, 0, l); ar.lessons = L; go(l); save(); $('undo').hidden = true; };
-ar.addEventListener('lessonchange', e => { if (e.detail !== cur) go(e.detail, true); });
+ar.addEventListener('lessonchange', e => { if (e.detail !== cur) go(e.detail, true); else if (ar.stage !== si) { si = ar.stage; S = stagesOf(cur)[si]; fill(); results(); events(); } else if (!$('evs').contains(document.activeElement)) events(); });
+$('s-up').onclick = () => shift(-1); $('s-down').onclick = () => shift(1); $('s-del').onclick = () => { cur.more.splice(si - 1, 1); stage(si - 1); save(); };
 $('dx').onclick = () => $('dlg').close();
 
 /* λήψεις: μέσα στο claude.ai με το downloads, αλλού με απλό link */
@@ -119,7 +172,7 @@ function page(p) {
   c.toBlob(b => give(`kartes-ar-${p + 1}.png`, b), 'image/png');
 }
 export async function studentApp(lessons) {
-  const src = (await Promise.all(['models.js', 'lessons.js', 'ar-steam.js'].map(f => fetch(f).then(r => { if (!r.ok) throw Error(f); return r.text(); })))).join('\n').replace(/^import .*$/gm, '').replace(/^export (?=const|class|async|function)/gm, '').replace(/<\/script/gi, '<\\/script');
+  const src = (await Promise.all(['models.js', 'lessons.js', 'events.js', 'ar-steam.js'].map(f => fetch(f).then(r => { if (!r.ok) throw Error(f); return r.text(); })))).join('\n').replace(/^import .*$/gm, '').replace(/^export (?=const|class|async|function)/gm, '').replace(/<\/script/gi, '<\\/script');
   const js = 'https://cdn.jsdelivr.net/npm/', S = 'script';
   return `<!DOCTYPE html>
 <html lang="el"><head><meta charset="utf-8"><title>Μαθήματα STEAM AR</title><meta name="viewport" content="width=device-width,initial-scale=1">
