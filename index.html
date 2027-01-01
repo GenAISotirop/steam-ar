@@ -254,12 +254,13 @@ async function custom(g, lesson) {
 // Δωρεάν μοντέλο. lesson.src = { h: πηγή, u: διαδρομή αρχείου, id, by: δημιουργός, n: όνομα, li: άδεια, r: στροφή για να στέκεται όρθιο }
 const SOURCES = {
   icosa: ['Icosa Gallery', 'https://s3.us-east-005.backblazeb2.com/icosa-gallery/', id => 'https://icosa.gallery/view/' + id],
-  si: ['Smithsonian 3D', 'https://3d-api.si.edu/content/document/3d_package:', id => 'https://3d-api.si.edu/voyager/3d_package:' + id]
+  si: ['Smithsonian 3D', 'https://3d-api.si.edu/content/document/3d_package:', id => 'https://3d-api.si.edu/voyager/3d_package:' + id],
+  nasa: ['NASA 3D', 'https://raw.githubusercontent.com/nasa/NASA-3D-Resources/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models/', id => 'https://github.com/nasa/NASA-3D-Resources/tree/master/3D%20Models/' + id]
 };
 async function gallery(g, lesson) {
   const s = lesson.src, [name, base, page] = SOURCES[s.h || 'icosa'];
   const m = place(g, await (await loader()).loadAsync(base + s.u.split('/').map(encodeURIComponent).join('/')), s.r);
-  m.credit = { text: `Μοντέλο: «${s.n}» από ${s.by}, ${s.li}` + (s.h === 'si' ? '' : ', ' + name), url: page(encodeURIComponent(s.id)) };
+  m.credit = { text: `Μοντέλο: «${s.n}» από ${s.by}, ${s.li}` + (s.h === 'si' ? '' : ', ' + name), url: page(s.id.split('/').map(encodeURIComponent).join('/')) };
   return m;
 }
 

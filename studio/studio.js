@@ -1,17 +1,19 @@
 import { LESSONS, LETTERS } from './lessons.js';
 import { MODELS, SOURCES, httpsUrl } from './models.js';
 import { thumbnails, DICT, lessonHash, stagesOf } from './ar-steam.js';
-import { search, museumThumb, museumTurn, TOPICS } from './search.js';
+import { search, museumThumb, museumTurn, TOPICS, ELSEWHERE, english } from './search.js';
 import { TRIGGERS, ACTIONS, cleanEvents } from './events.js';
 
 const $ = i => document.getElementById(i), ar = $('ar'), F = ['title', 'model', 'text', 'q', 'why', 'url'], FLAT = ['text', 'web', 'video'];
 // cur = το μάθημα, S = το στάδιο που επεξεργάζεται η φόρμα
-let L = structuredClone(LESSONS), cur = L[0], S = cur, si = 0, thumbs = {}, gone = null;
+let L = structuredClone(LESSONS), cur = L[0], S = cur, si = 0, thumbs = {};
 
 /* αποθήκευση στον browser (IndexedDB, γιατί τα GLB είναι μεγάλα) */
 const db = new Promise((ok, no) => { const r = indexedDB.open('steam-ar', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }).catch(() => null);
-const load = async () => { const d = await db; return d && new Promise(ok => { const r = d.transaction('s').objectStore('s').get('lessons'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); }); };
-const save = async () => { const d = await db; let ok = false; if (d) ok = await new Promise(y => { try { const t = d.transaction('s', 'readwrite'); t.objectStore('s').put(L, 'lessons'); t.oncomplete = () => y(true); t.onerror = t.onabort = () => y(false); } catch { y(false); } }); $('st').textContent = ok ? 'Αποθηκεύτηκε' : 'Ο browser δεν επιτρέπει αποθήκευση. Κατέβασε την εφαρμογή για να μη χαθούν οι αλλαγές.'; };
+const load = async k => { const d = await db; return d && new Promise(ok => { const r = d.transaction('s').objectStore('s').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); }); };
+const put = async (k, v) => { const d = await db; return !!d && new Promise(y => { try { const t = d.transaction('s', 'readwrite'); t.objectStore('s').put(v, k); t.oncomplete = () => y(true); t.onerror = t.onabort = () => y(false); } catch { y(false); } }); };
+const save = async () => { $('st').textContent = await put('lessons', L) ? 'Αποθηκεύτηκε' : 'Ο browser δεν επιτρέπει αποθήκευση. Κατέβασε την εφαρμογή για να μη χαθούν οι αλλαγές.'; };
+let Q = []; // τα QR που έχουν βγει: { title, card, url, at }
 
 const dict = self.AR ? new self.AR.Dictionary(DICT) : null, svg = n => dict ? dict.generateSVG(n) : '';
 for (const [k, v] of Object.entries(LETTERS)) $('f-letter').add(new Option(v, k));
@@ -19,6 +21,7 @@ for (const [k, v] of Object.entries(MODELS)) $('f-model').add(new Option(v[0], k
 $('ans').innerHTML = [0, 1, 2].map(i => `<div class="an"><input type="radio" name="r" id="r${i}" aria-label="Σωστή η απάντηση ${i + 1}"><input id="a${i}" maxlength="120" aria-label="Απάντηση ${i + 1}"></div>`).join('');
 
 function list() {
+  mine();
   $('list').replaceChildren(...L.map(l => {
     const b = document.createElement('button'), i = document.createElement('i'), s = document.createElement('span'); s.textContent = l.title || 'Χωρίς τίτλο';
     if (thumbs[l.id]) i.style.backgroundImage = `url(${thumbs[l.id]})`; b.setAttribute('aria-pressed', l === cur); b.append(i, s); b.onclick = () => go(l); return b;
@@ -57,9 +60,13 @@ $('f-glb').addEventListener('change', async e => {
 });
 /* δωρεάν μοντέλα */
 let hits = [], next = null, gq = 0, source = 'icosa';
-const KIND = { icosa: 'απλά μοντέλα', si: 'εκθέματα μουσείου' };
+const KIND = { icosa: 'απλά μοντέλα', si: 'εκθέματα μουσείου', nasa: 'διάστημα' };
 function sources() { $('g-src').replaceChildren(...Object.keys(SOURCES).map(k => { const b = document.createElement('button'); b.type = 'button'; b.className = 'b'; b.textContent = `${SOURCES[k][0]}: ${KIND[k]}`; b.setAttribute('aria-pressed', k === source); b.onclick = () => { source = k; sources(); find(); }; return b; })); }
 sources();
+function others() {
+  const q = english($('g-find').value.trim()); $('g-else').replaceChildren('Ακόμη περισσότερα δωρεάν μοντέλα: ', ...ELSEWHERE.flatMap(([n, u], i) => { const a = document.createElement('a'); a.href = u(q); a.target = '_blank'; a.rel = 'noopener'; a.textContent = n; return i ? [' και ', a] : [a]; }), '. Κατέβασε το μοντέλο σε μορφή GLB και βάλ’ το στο «Δικό μου αρχείο GLB». Το Sketchfab ζητά δωρεάν λογαριασμό.');
+}
+others();
 function results() {
   $('g-res').replaceChildren(...hits.map(h => {
     const b = document.createElement('button'), i = document.createElement('img'), n = document.createElement('span'), a = document.createElement('small'); b.type = 'button'; i.src = h.thumb; i.alt = ''; i.loading = 'lazy'; if (h.doc) i.onerror = () => { i.onerror = null; museumThumb(h.doc).then(u => { if (u) i.src = h.thumb = u; }, () => { }); }; n.textContent = h.src.n; a.textContent = `${h.src.by}, ${h.src.li}`;
@@ -68,9 +75,9 @@ function results() {
   })); $('g-more').hidden = !next;
 }
 async function find(more) {
-  const q = $('g-find').value.trim(), n = ++gq; if (!q) return; if (!more) { hits = []; next = null; results(); } $('g-st').textContent = 'Αναζήτηση…';
+  const q = $('g-find').value.trim(), n = ++gq; others(); if (!q) return; if (!more) { hits = []; next = null; results(); } $('g-st').textContent = 'Αναζήτηση…';
   try {
-    const r = await search(q, more ? next : null, source); if (n !== gq) return; hits = hits.concat(r.hits); next = r.next; results();
+    if (self.claude?.use) throw 0; const r = await search(q, more ? next : null, source); if (n !== gq) return; hits = hits.concat(r.hits); next = r.next; results();
     $('g-st').textContent = hits.length ? `Αποτελέσματα για «${r.en}». Πάτησε ένα για να μπει στο «${S.title}».` : r.known ? next ? 'Δεν βρέθηκε κάτι εδώ. Πάτησε «Περισσότερα».' : `Δεν βρέθηκαν μοντέλα για «${r.en}». Δοκίμασε την άλλη πηγή.` : 'Δεν ξέρω αυτή τη λέξη στα αγγλικά. Γράψε την στα αγγλικά, γιατί έτσι είναι τα ονόματα των μοντέλων.';
   } catch { if (n === gq) $('g-st').textContent = self.claude?.use ? 'Η αναζήτηση δεν λειτουργεί μέσα στο Claude. Άνοιξε τη σελίδα στο GitHub: ' + BASE + 'studio/' : 'Η βιβλιοθήκη δεν απαντά. Δοκίμασε ξανά σε λίγο.'; }
 }
@@ -116,15 +123,20 @@ $('e-new').onclick = () => { S.ev.push({ w: 'tap', v: null, d: [['say', 'Γει�
 const BASE = /\/studio\/(index\.html)?$/.test(location.pathname) && location.protocol === 'https:' ? new URL('../', location.href.split('#')[0]).href : 'https://genaisotirop.github.io/steam-ar/';
 let code = null;
 $('qr').onclick = async () => {
-  const l = cur, h = await lessonHash(l); $('qt').textContent = l.title; code = null; $('qb').replaceChildren(); $('qs').hidden = $('qc').hidden = !h;
-  if (!h) $('qm').textContent = 'Το μάθημα έχει δικό σου αρχείο GLB, που υπάρχει μόνο σε αυτή τη συσκευή. Διάλεξε δωρεάν μοντέλο από την αναζήτηση ή κατέβασε την εφαρμογή μαθητών και ανέβασέ την.';
-  else try {
-    const { default: qrcode } = await import('qrcode-generator'), url = BASE + h, q = qrcode(0, 'L'); q.addData(url, 'Byte'); q.make(); code = { l, url, q, n: q.getModuleCount() };
-    const c = document.createElement('canvas'); drawQR(c.getContext('2d'), code, 0, 0, 0, c); c.style.cssText = 'width:min(100%,60vh);image-rendering:pixelated'; $('qb').append(c);
-    $('qm').textContent = url.length > 1300 ? 'Το QR είναι πολύ πυκνό και ίσως δεν σκανάρεται. Συντόμευσε κείμενα ή στείλε το link. Για μεγάλα μαθήματα, κατέβασε την εφαρμογή μαθητών και ανέβασέ την.' : `Ο μαθητής το σκανάρει με την κάμερα του κινητού, ανοίγει το μάθημα και μετά σημαδεύει την κάρτα ${l.card}. Αν αλλάξεις το μάθημα, βγάλε νέο QR.`;
-  } catch { $('qm').textContent = 'Το QR δεν δημιουργήθηκε. Έλεγξε τη σύνδεση ή συντόμευσε τα κείμενα.'; $('qs').hidden = $('qc').hidden = true; }
-  $('qd').showModal();
+  const l = cur, h = await lessonHash(l); if (!h) return showQR({ title: l.title });
+  const q = { title: l.title, card: l.card, url: BASE + h, at: Date.now() };
+  if (await showQR(q)) { Q = [q, ...Q.filter(x => x.url !== q.url)]; mine(); put('qrs', Q); }
 };
+async function showQR(rec) {
+  let ok = false; const { title, card, url } = rec; $('qt').textContent = title; code = null; $('qb').replaceChildren(); $('qs').hidden = $('qc').hidden = !url;
+  if (!url) $('qm').textContent = 'Το μάθημα έχει δικό σου αρχείο GLB, που υπάρχει μόνο σε αυτή τη συσκευή. Διάλεξε δωρεάν μοντέλο από την αναζήτηση ή κατέβασε την εφαρμογή μαθητών και ανέβασέ την.';
+  else try {
+    const { default: qrcode } = await import('qrcode-generator'), q = qrcode(0, 'L'); q.addData(url, 'Byte'); q.make(); code = { l: rec, url, q, n: q.getModuleCount() };
+    const c = document.createElement('canvas'); drawQR(c.getContext('2d'), code, 0, 0, 0, c); c.style.cssText = 'width:min(100%,60vh);image-rendering:pixelated'; $('qb').append(c); ok = true;
+    $('qm').textContent = url.length > 1300 ? 'Το QR είναι πολύ πυκνό και ίσως δεν σκανάρεται. Συντόμευσε κείμενα ή στείλε το link. Για μεγάλα μαθήματα, κατέβασε την εφαρμογή μαθητών και ανέβασέ την.' : `Ο μαθητής το σκανάρει με την κάμερα του κινητού, ανοίγει το μάθημα και μετά σημαδεύει την κάρτα ${card}. Αν αλλάξεις το μάθημα, βγάλε νέο QR.`;
+  } catch { $('qm').textContent = 'Το QR δεν δημιουργήθηκε. Έλεγξε τη σύνδεση ή συντόμευσε τα κείμενα.'; $('qs').hidden = $('qc').hidden = true; }
+  $('qd').showModal(); return ok;
+}
 // Χωρίς canvas c σχεδιάζει σε πλάτος w. Με c προσαρμόζει τον καμβά, 8 pixel ανά τετραγωνάκι.
 function drawQR(x, { q, n }, X, Y, w, c) {
   const s = c ? 8 : Math.floor(w / (n + 8)); if (c) c.width = c.height = s * (n + 8); x.fillStyle = '#fff'; x.fillRect(X, Y, s * (n + 8), s * (n + 8)); x.fillStyle = '#000';
@@ -145,8 +157,23 @@ const freeCard = () => { let n = 1; while (L.some(l => l.card === n)) n++; retur
 const add = l => { L.push(l); ar.lessons = L; go(l); thumb(l); save(); $('f-title').focus(); };
 $('new').onclick = () => add({ id: 'm' + Date.now(), card: freeCard(), letter: 'S', model: 'molecule', title: 'Νέο μάθημα', text: '', q: '', a: ['', '', ''], right: 0, why: '', url: '', ev: [], more: [] });
 $('dup').onclick = () => add({ ...structuredClone(cur), id: 'm' + Date.now(), card: freeCard(), title: cur.title + ' (αντίγραφο)' });
-$('del').onclick = () => { if (L.length < 2) return; const i = L.indexOf(cur); gone = [cur, i]; L.splice(i, 1); ar.lessons = L; go(L[Math.max(0, i - 1)]); save(); $('undo').hidden = false; };
-$('undo').onclick = () => { const [l, i] = gone; if (L.some(x => x.card === l.card)) l.card = freeCard(); L.splice(i, 0, l); ar.lessons = L; go(l); save(); $('undo').hidden = true; };
+let back = null, tt; // μία διαγραφή τη φορά μπορεί να αναιρεθεί
+function toast(text, undo) { back = undo; $('toast').querySelector('span').textContent = text; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 12000); }
+$('t-undo').onclick = () => { $('toast').hidden = true; back?.(); back = null; };
+function dropLesson(l) {
+  if (L.length < 2) return; const i = L.indexOf(l); L.splice(i, 1); if (l === cur) { go(L[Math.max(0, i - 1)], true); ar.lessons = L; ar.open(cur.id); } else { ar.lessons = L; ar.open(cur.id, si); list(); } save();
+  toast(`Διαγράφηκε το μάθημα «${l.title}».`, () => { if (L.some(x => x.card === l.card)) l.card = freeCard(); L.splice(i, 0, l); ar.lessons = L; go(l); save(); });
+}
+function dropQR(q) { const i = Q.indexOf(q); Q.splice(i, 1); mine(); put('qrs', Q); toast(`Διαγράφηκε το QR «${q.title}».`, () => { Q.splice(i, 0, q); mine(); put('qrs', Q); }); }
+function mine() {
+  const row = (title, sub, ...B) => { const li = document.createElement('li'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('small'); b.textContent = title || 'Χωρίς τίτλο'; s.textContent = sub; d.append(b, s); li.append(d, ...B.map(([t, label, f, off]) => { const x = document.createElement('button'); x.type = 'button'; x.className = 'b'; x.textContent = t; x.setAttribute('aria-label', label); x.disabled = !!off; x.onclick = f; return x; })); return li; };
+  $('m-l').replaceChildren(...L.map(l => { const n = stagesOf(l).length; return row(l.title, `Κάρτα ${l.card}, ${n === 1 ? '1 στάδιο' : n + ' στάδια'}`, ['Άνοιγμα', `Άνοιγμα μαθήματος ${l.title}`, () => { go(l); ar.scrollIntoView({ block: 'start' }); }], ['Διαγραφή', `Διαγραφή μαθήματος ${l.title}`, () => dropLesson(l), L.length < 2]); }));
+  $('m-def').hidden = LESSONS.every(d => L.some(l => l.id === d.id));
+  const none = document.createElement('li'); none.textContent = 'Δεν έχεις βγάλει QR ακόμη. Διάλεξε μάθημα και πάτησε «QR για μαθητές».';
+  $('m-q').replaceChildren(...Q.length ? Q.map(q => row(q.title, `Κάρτα ${q.card}, ${new Date(q.at).toLocaleString('el-GR', { dateStyle: 'medium', timeStyle: 'short' })}`, ['Άνοιγμα', `Άνοιγμα QR ${q.title}`, () => showQR(q)], ['Διαγραφή', `Διαγραφή QR ${q.title}`, () => dropQR(q)])) : [none]);
+}
+$('del').onclick = () => dropLesson(cur);
+$('m-def').onclick = () => { for (const d of LESSONS) if (!L.some(l => l.id === d.id)) { const l = structuredClone(d); if (L.some(x => x.card === l.card)) l.card = freeCard(); L.push(l); thumb(l); } ar.lessons = L; ar.open(cur.id, si); list(); save(); };
 ar.addEventListener('lessonchange', e => { if (e.detail !== cur) go(e.detail, true); else if (ar.stage !== si) { si = ar.stage; S = stagesOf(cur)[si]; fill(); results(); events(); } else if (!$('evs').contains(document.activeElement)) events(); });
 $('s-up').onclick = () => shift(-1); $('s-down').onclick = () => shift(1); $('s-del').onclick = () => { cur.more.splice(si - 1, 1); stage(si - 1); save(); };
 $('dx').onclick = () => $('dlg').close();
@@ -197,5 +224,6 @@ const snippet = () => `<iframe src="${BASE}"\n  allow="camera; fullscreen" title
 $('code').textContent = snippet();
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(snippet()); $('es').textContent = 'Αντιγράφηκε'; } catch { getSelection().selectAllChildren($('code')); $('es').textContent = 'Επιλέχθηκε. Πάτησε αντιγραφή.'; } };
 
-const old = await load(); if (Array.isArray(old) && old.length) L = old;
+Q = await load('qrs') ?? [];
+const old = await load('lessons'); if (Array.isArray(old) && old.length) L = old;
 ar.lessons = L; go(L[0], true); thumbs = await thumbnails(L); list();

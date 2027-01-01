@@ -30,4 +30,4 @@
 
 Βιβλιοθήκες (MIT, από το jsDelivr): [three.js](https://threejs.org) 0.180.0, [js-aruco2](https://github.com/damianofalcioni/js-aruco2) 2.0.0, [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 2.0.4.
 
-Δωρεάν μοντέλα: [Icosa Gallery](https://icosa.gallery), με άδειες CC BY ή CC0, και [Smithsonian 3D](https://3d.si.edu), με τους [όρους χρήσης](https://www.si.edu/termsofuse) του μουσείου. Το όνομα του δημιουργού εμφανίζεται σε κάθε μάθημα.
+Δωρεάν μοντέλα: [Icosa Gallery](https://icosa.gallery), με άδειες CC BY ή CC0, και [Smithsonian 3D](https://3d.si.edu), με τους [όρους χρήσης](https://www.si.edu/termsofuse) του μουσείου. Τα μοντέλα [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources) είναι ελεύθερα, σύμφωνα με τις [οδηγίες χρήσης](https://www.nasa.gov/nasa-brand-center/images-and-media) της NASA. Ο κατάλογός τους είναι στο `studio/nasa.json`. Το όνομα του δημιουργού εμφανίζεται σε κάθε μάθημα.

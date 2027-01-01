@@ -1,10 +1,10 @@
-// Αναζήτηση δωρεάν μοντέλων, χωρίς κλειδί: Icosa Gallery (διάδοχος του Google Poly) και Smithsonian 3D.
+// Αναζήτηση δωρεάν μοντέλων, χωρίς κλειδί: Icosa Gallery (διάδοχος του Google Poly) Smithsonian 3D και NASA 3D Resources.
 import { SOURCES } from './models.js';
 const GALLERY = SOURCES.icosa[1], SI = SOURCES.si[1];
 
 // Τα ονόματα των μοντέλων είναι κυρίως αγγλικά. Το «!λέξη» αποκλείει άσχετα αποτελέσματα.
 const W = `καρδια heart|εγκεφαλος brain|κυτταρο cell !phone !jail|σκελετος skeleton !key|κρανιο skull|ματι eye|πνευμονες lung|δοντι tooth|χερι hand|dna dna|ιος virus|βακτηριο bacteria|νευρωνας neuron|μοριο molecule|ατομο atom
-δεινοσαυρος dinosaur|τυραννοσαυρος tyrannosaurus|τρικερατωψ triceratops|μαμουθ mammoth|απολλων apollo|σεληνακατος lunar|απολιθωμα fossil|ηφαιστειο volcano|βουνο mountain|ποταμι river|νησι island|συννεφο cloud|κρυσταλλος crystal|πετρωμα rock|βραχος rock|γη earth|σεληνη moon|φεγγαρι moon|αρης mars|πλανητης planet|κρονος saturn|ηλιος sun !glasses|αστροναυτης astronaut|πυραυλος rocket|δορυφορος satellite|διαστημοπλοιο spaceship|τηλεσκοπιο telescope|μικροσκοπιο microscope
+δεινοσαυρος dinosaur|τυραννοσαυρος tyrannosaurus|τρικερατωψ triceratops|μαμουθ mammoth|απολλων apollo|σεληνακατος lunar|απολιθωμα fossil|ηφαιστειο volcano|βουνο mountain|ποταμι river|νησι island|συννεφο cloud|κρυσταλλος crystal|πετρωμα rock|βραχος rock|γη earth|σεληνη moon|φεγγαρι moon|αρης mars|πλανητης planet|κρονος saturn|ηλιος sun !glasses|αστροναυτης astronaut|πυραυλος rocket|ροβερ rover|στολη suit|σταθμος station|διαστημα space|λεωφορειο shuttle|κεραια antenna|αστεροειδης asteroid|κομητης comet|αστερι star|δορυφορος satellite|διαστημοπλοιο spaceship|τηλεσκοπιο telescope|μικροσκοπιο microscope
 λουλουδι flower|φυτο plant|δεντρο tree|ηλιοτροπιο sunflower|μανιταρι mushroom|φυλλο leaf|κακτος cactus|ζωο animal|γατα cat|σκυλος dog|αλογο horse|λιονταρι lion|ελεφαντας elephant|καμηλοπαρδαλη giraffe|αρκουδα bear|πουλι bird|αετος eagle|πιγκουινος penguin|ψαρι fish|καρχαριας shark|φαλαινα whale|δελφινι dolphin|χελωνα turtle|βατραχος frog|φιδι snake|πεταλουδα butterfly|μελισσα bee|μυρμηγκι ant|αραχνη spider|χταποδι octopus|κοραλλι coral
 ναος temple|παρθενωνας parthenon|αρχαιος greek|ελληνικος greek|κιονας column|αγαλμα statue|αγγειο vase|αμφορεας amphora|πυραμιδα pyramid|καστρο castle|γεφυρα bridge|πυργος tower|σπιτι house|σχολειο school|εκκλησια church|ανεμομυλος windmill|φαρος lighthouse|πολη city|στεφανι wreath|ασπιδα shield|κρανος helmet|σπαθι sword
 ρομποτ robot|υπολογιστης computer|γραναζι gear|μηχανη engine|μηχανημα machine|αυτοκινητο car|τρενο train|αεροπλανο airplane|ελικοπτερο helicopter|πλοιο ship|καραβι ship|ποδηλατο bicycle|φορτηγο truck|γερανος crane|μπαταρια battery|λαμπα lamp|ανεμογεννητρια turbine|drone drone|ρολοι clock|τηλεφωνο phone|καμερα camera|εργαλειο tool|σφυρι hammer
@@ -27,6 +27,7 @@ export async function search(query, page, source = 'icosa') {
   const t = query.split(/\s+/).filter(w => w && !/^(το|τη|την|του|της|των|ο|η|οι|τα|και|με|σε)$/i.test(w)).map(toEnglish), known = !t.includes(null), all = t.filter(Boolean).join(' ').split(' ').filter(Boolean);
   const en = all.filter(w => w[0] !== '!').join(' '), not = all.filter(w => w[0] === '!').map(w => w.slice(1)); if (!en) return { hits: [], next: null, en, known: false };
   if (source === 'si') return { ...await museum(en, +page || 0), en, known };
+  if (source === 'nasa') return { ...await nasa(en, +page || 0), en, known };
   const p = new URLSearchParams([['keywords', en], ['format', 'GLTF2'], ['format', '-TILT'], ['license', 'REMIXABLE'], ['triangleCountMax', 60000], ['orderBy', 'BEST'], ['pageSize', 12]]); if (page) p.set('pageToken', page);
   const r = await fetch('https://api.icosa.gallery/v1/assets?' + p); if (!r.ok) throw Error(r.status); const d = await r.json();
   const hits = d.assets.flatMap(a => {
@@ -54,3 +55,18 @@ export async function museumTurn(doc) { const r = (await (await fetch(doc)).json
 export async function museumThumb(doc) {
   const d = await (await fetch(doc)).json(), i = d.metas?.flatMap(m => m.images ?? []).find(i => i.quality === 'Thumb'); return i ? doc.replace('document.json', encodeURIComponent(i.uri)) : null;
 }
+
+// Η NASA δεν έχει API αναζήτησης. Το nasa.json είναι κατάλογος των GLB του αποθετηρίου της, έως 8 MB το καθένα.
+let cat; async function nasa(q, start) {
+  cat ??= await fetch('nasa.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); });
+  const words = q.toLowerCase().split(' ').filter(w => w !== 'space'), path = p => SOURCES.nasa[1] + p.split('/').map(encodeURIComponent).join('/'), n = 12;
+  const all = cat.items.filter(([name, , , tags]) => words.every(w => (' ' + name + ' ' + tags).toLowerCase().includes(w)));
+  return { hits: all.slice(start, start + n).map(([name, u, img]) => ({ thumb: path(img), src: { h: 'nasa', u, id: u.slice(0, u.lastIndexOf('/')), by: 'NASA', n: name, li: 'ελεύθερο υλικό' } })), next: start + n < all.length ? String(start + n) : null };
+}
+
+// Άλλες δωρεάν βιβλιοθήκες, που ανοίγουν σε νέα καρτέλα με την ίδια αναζήτηση
+export const ELSEWHERE = [
+  ['Poly Pizza', q => 'https://poly.pizza/' + (q ? 'search/' + encodeURIComponent(q) : '')],
+  ['Sketchfab', q => 'https://sketchfab.com/search?features=downloadable&type=models' + (q ? '&q=' + encodeURIComponent(q) : '')]
+];
+export const english = q => q.split(/\s+/).filter(Boolean).map(toEnglish).filter(Boolean).join(' ').split(' ').filter(w => w && w[0] !== '!').join(' ');
